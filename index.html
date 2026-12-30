@@ -8,151 +8,317 @@
     <link rel="icon" type="image/svg+xml" href="https://cf.geekdo-images.com/elmZegVZ6gp4_5izUgxGQQ__itemrep/img/vApiI-gvXtwafEriPc4jDVJ1ajA=/fit-in/246x300/filters:strip_icc()/pic1632539.jpg"/>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Roboto:ital,wght@0,100..900;1,100..900&display=swap"
+    <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Roboto:ital,wght@0,100..900;1,100..900&display=swap"
         rel="stylesheet">
     <link rel="stylesheet" href="style.css">
+    <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/3.5.0/model-viewer.min.js"></script>
 </head>
 
-<body>
-    <div class="form">
-        <h1 class="text-form">Player 1 </h1>
-        <div class="player">
-            <input type="text" class="name" id="name-player1" enterkeyhint="done" data-idx="0"
-                placeholder="input player1 name">
-            <select class="color-dropdown" id="color-player1" data-idx="0">
-                <option value="" disabled selected>color</option>
-                <option value="red">🔴</option>
-                <option value="blue">🔵</option>
-                <option value="yellow">🟡</option>
-                <option value="green">🟢</option>
-            </select>
-        </div>
+<body class="is-hero">
+    <section class="hero" aria-label="Welcome to Stone Age">
+        <div class="hero-bg" aria-hidden="true"></div>
+        <div class="hero-scrim" aria-hidden="true"></div>
 
-        <h1 class="text-form">Player 2</h1>
-        <div class="player">
-            <input type="text" class="name" id="name-player2" data-idx="1" enterkeyhint="done"
-                placeholder="input player2 name">
-            <select class="color-dropdown" data-idx="1" id="color-player2">
-                <option value="" disabled selected>color</option>
-                <option value="red">🔴</option>
-                <option value="blue">🔵</option>
-                <option value="yellow">🟡</option>
-                <option value="green">🟢</option>
-            </select>
-        </div>
+        <header class="hero-header">
+            <a class="hero-brand" href="#/home">
+                <svg class="hero-mark" width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                    <rect x="3" y="3" width="18" height="18" rx="4" stroke="currentColor" stroke-width="1.8"/>
+                    <circle cx="8.5" cy="8.5" r="1.4" fill="currentColor"/>
+                    <circle cx="15.5" cy="8.5" r="1.4" fill="currentColor"/>
+                    <circle cx="12" cy="12" r="1.4" fill="currentColor"/>
+                    <circle cx="8.5" cy="15.5" r="1.4" fill="currentColor"/>
+                    <circle cx="15.5" cy="15.5" r="1.4" fill="currentColor"/>
+                </svg>
+                <span>Stone Age</span>
+            </a>
+            <span class="hero-meta">2–4 Players · Tabletop Companion</span>
+        </header>
 
-        <h1 class="text-form">Player 3</h1>
-        <div class="player">
-            <input type="text" class="name" id="name-player3" data-idx="2" enterkeyhint="done"
-                placeholder="input player3 name">
-            <select class="color-dropdown" id="color-player3" data-idx="2">
-                <option value="" disabled selected>color</option>
-                <option value="red">🔴</option>
-                <option value="blue">🔵</option>
-                <option value="yellow">🟡</option>
-                <option value="green">🟢</option>
-            </select>
-        </div>
+        <main class="hero-content">
+            <h1 class="hero-title">Stone Age</h1>
+            <p class="hero-desc">
+                Roll up to seven dice, calculate every resource instantly, and keep score around the table without slowing the game down.
+            </p>
+            <div class="hero-actions">
+                <a class="hero-cta" id="hero-start-btn" href="#/start">
+                    <span>Start Game</span>
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                        <path d="M5 12h14m0 0-6-6m6 6-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                </a>
+            </div>
+        </main>
 
-        <h1 class="text-form">Player 4</h1>
-        <div class="player">
-            <input type="text" class="name" enterkeyhint="done" id="name-player4" data-idx="3"
-                placeholder="input player4 name">
-            <select class="color-dropdown" id="color-player4" data-idx="3">
-                <option value="" disabled selected>color</option>
-                <option value="red">🔴</option>
-                <option value="blue">🔵</option>
-                <option value="yellow">🟡</option>
-                <option value="green">🟢</option>
-            </select>
-        </div>
-        <button class="start-btn">start</button>
-    </div>
+        <footer class="hero-resources" aria-label="Resource divisors">
+            <div class="hero-resource">
+                <img src="picture/food.png" alt="Food">
+                <span>Food <strong>÷2</strong></span>
+            </div>
+            <div class="hero-resource">
+                <img src="picture/wood.png" alt="Wood">
+                <span>Wood <strong>÷3</strong></span>
+            </div>
+            <div class="hero-resource">
+                <img src="picture/clay.png" alt="Clay">
+                <span>Clay <strong>÷4</strong></span>
+            </div>
+            <div class="hero-resource">
+                <img src="picture/stone.png" alt="Stone">
+                <span>Stone <strong>÷5</strong></span>
+            </div>
+            <div class="hero-resource">
+                <img src="picture/gold.png" alt="Gold">
+                <span>Gold <strong>÷6</strong></span>
+            </div>
+        </footer>
+    </section>
 
-    <div class="container">
+    <section class="form setup-page" aria-label="Player setup">
+        <div class="setup-bg" aria-hidden="true"></div>
+        <div class="setup-scrim" aria-hidden="true"></div>
+
+        <div class="setup-layout">
+            <div class="setup-panel">
+                <div class="setup-step-row">
+                    <span class="setup-step-label" id="setup-step-label">Player 1 of 4</span>
+                    <div class="setup-dots" id="setup-dots" aria-hidden="true">
+                        <span class="setup-dot is-current"></span>
+                        <span class="setup-dot"></span>
+                        <span class="setup-dot"></span>
+                        <span class="setup-dot"></span>
+                    </div>
+                </div>
+
+                <h1 class="setup-title" id="setup-title">Player 1</h1>
+                <p class="setup-subtitle">Enter a name (optional) and pick a color for this player.</p>
+
+                <div class="setup-field">
+                    <label class="setup-label" for="player-name-input">Player Name</label>
+                    <input
+                        type="text"
+                        id="player-name-input"
+                        class="setup-input"
+                        maxlength="20"
+                        enterkeyhint="next"
+                        autocomplete="off"
+                        placeholder="Leave blank for Player 1"
+                    >
+                </div>
+
+                <div class="setup-field">
+                    <span class="setup-label">Tribe Color</span>
+                    <div class="setup-swatches" id="setup-swatches" role="radiogroup" aria-label="Choose player color">
+                        <button type="button" class="color-swatch swatch-red" data-color="red" role="radio" aria-checked="false">
+                            <span class="swatch-dot"></span>
+                            <span class="swatch-name">Red</span>
+                        </button>
+                        <button type="button" class="color-swatch swatch-blue" data-color="blue" role="radio" aria-checked="false">
+                            <span class="swatch-dot"></span>
+                            <span class="swatch-name">Blue</span>
+                        </button>
+                        <button type="button" class="color-swatch swatch-yellow" data-color="yellow" role="radio" aria-checked="false">
+                            <span class="swatch-dot"></span>
+                            <span class="swatch-name">Yellow</span>
+                        </button>
+                        <button type="button" class="color-swatch swatch-green" data-color="green" role="radio" aria-checked="false">
+                            <span class="swatch-dot"></span>
+                            <span class="swatch-name">Green</span>
+                        </button>
+                    </div>
+                </div>
+
+                <p class="setup-error" id="setup-error" role="alert" aria-live="polite"></p>
+
+                <div class="setup-actions">
+                    <div class="setup-step-actions">
+                        <button type="button" class="setup-btn-ghost" id="prev-player-btn" disabled>
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                                <path d="M19 12H5m0 0 6-6m-6 6 6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                            </svg>
+                            <span>Back</span>
+                        </button>
+                        <button type="button" class="setup-btn-secondary" id="next-player-btn">
+                            <span id="next-player-label">Next Player</span>
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                                <path d="M5 12h14m0 0-6-6m6 6-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                            </svg>
+                        </button>
+                    </div>
+
+                    <div class="setup-start-row">
+                        <button type="button" class="setup-btn-primary start-btn" id="setup-start-btn" disabled>
+                            <span id="setup-start-label">Start Game (Need 2 Players)</span>
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                                <path d="M5 12h14m0 0-6-6m6 6-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                            </svg>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="setup-roster" id="setup-roster" aria-label="Added players"></div>
+            </div>
+
+            <aside class="setup-preview" id="setup-preview" aria-label="Character preview">
+                <div class="preview-name-wrap">
+                    <span class="preview-color-dot" id="preview-color-dot"></span>
+                    <h2 class="preview-name" id="preview-name">Player 1</h2>
+                </div>
+
+                <div class="character-stage" id="character-stage">
+                    <div class="character-glow" id="character-glow" aria-hidden="true"></div>
+                    <model-viewer
+                        id="character-model"
+                        class="character-model"
+                        src="charactor.glb"
+                        alt="Stone Age meeple character"
+                        camera-controls
+                        disable-zoom
+                        disable-pan
+                        auto-rotate
+                        auto-rotate-delay="0"
+                        rotation-per-second="26deg"
+                        interaction-prompt="none"
+                        exposure="1.15"
+                        shadow-intensity="0.65"
+                        shadow-softness="0.85"
+                        camera-orbit="0deg 78deg auto"
+                        field-of-view="30deg"
+                    ></model-viewer>
+                    <div class="character-placeholder" id="character-placeholder" aria-hidden="true" hidden>
+                        <svg class="character-pawn" viewBox="0 0 160 220" fill="none" xmlns="http://www.w3.org/2000/svg">
+                            <circle cx="80" cy="48" r="30" fill="currentColor"/>
+                            <path d="M40 198C40 144 50 96 80 96C110 96 120 144 120 198H40Z" fill="currentColor"/>
+                            <rect x="28" y="192" width="104" height="14" rx="7" fill="currentColor"/>
+                        </svg>
+                    </div>
+                    <div class="character-pedestal" aria-hidden="true"></div>
+                </div>
+
+                <p class="preview-caption" id="preview-caption">Choose a color to preview</p>
+            </aside>
+        </div>
+    </section>
+
+    <div class="container game-page">
+        <div class="game-bg" aria-hidden="true"></div>
+        <div class="game-scrim" aria-hidden="true"></div>
+
         <div class="left-container">
-            <div class="dice d1">1</div>
-            <div class="dice d2">2</div>
-            <div class="dice d3">3</div>
-            <div class="dice d4">4</div>
-            <div class="dice d5">5</div>
-            <div class="dice d6">6</div>
-            <div class="dice d7">7</div>
-            <div class="dice d8">+1</div>
+            <div class="panel-header">
+                <span class="panel-title">Roll Dice</span>
+            </div>
+            <div class="dice-grid">
+                <button type="button" class="dice d1">1</button>
+                <button type="button" class="dice d2">2</button>
+                <button type="button" class="dice d3">3</button>
+                <button type="button" class="dice d4">4</button>
+                <button type="button" class="dice d5">5</button>
+                <button type="button" class="dice d6">6</button>
+                <button type="button" class="dice d7">7</button>
+                <button type="button" class="dice d8">+1</button>
+            </div>
+            <div class="time-container">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                    <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2"/>
+                    <path d="M12 7v5l3 2" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+                <span class="timer-display">00:00</span>
+            </div>
         </div>
 
         <div class="right-container">
             <div class="supply-container">
-                <div class="food">
-                    <img src="picture/food.png" alt="food">
+                <div class="supply-card food">
+                    <img src="picture/food.png" alt="Food">
                     <p class="food-text">0</p>
-                    <p class="sup"></p>
+                    <span class="supply-label">Food ÷2</span>
                 </div>
-                <div class="wood">
-                    <img src="picture/wood.png" alt="wood.png">
+                <div class="supply-card wood">
+                    <img src="picture/wood.png" alt="Wood">
                     <p class="wood-text">0</p>
-                    <p class="sup"></p>
+                    <span class="supply-label">Wood ÷3</span>
                 </div>
-                <div class="clay">
-                    <img src="picture/clay.png" alt="clay.png">
+                <div class="supply-card clay">
+                    <img src="picture/clay.png" alt="Clay">
                     <p class="clay-text">0</p>
-                    <p class="sup"></p>
+                    <span class="supply-label">Clay ÷4</span>
                 </div>
-                <div class="stone">
-                    <img src="picture/stone.png" alt="stone.png">
+                <div class="supply-card stone">
+                    <img src="picture/stone.png" alt="Stone">
                     <p class="stone-text">0</p>
-                    <p class="sup"></p>
+                    <span class="supply-label">Stone ÷5</span>
                 </div>
-                <div class="gold">
-                    <img src="picture/gold.png" alt="gold.png">
-                    <p class="gold-text">0<sup></sup></p>
+                <div class="supply-card gold">
+                    <img src="picture/gold.png" alt="Gold">
+                    <p class="gold-text">0</p>
+                    <span class="supply-label">Gold ÷6</span>
                 </div>
             </div>
 
             <div class="score-container">
                 <div class="player1 player">
-                    <p class="text">Player 1</p>
-                    <p class="score1">0</p>
-                    <input type="text" class="score-player1" enterkeyhint="done" placeholder="score">
+                    <div class="player-head">
+                        <span class="player-dot"></span>
+                        <p class="text">Player 1</p>
+                    </div>
+                    <p class="score-value score1">0</p>
+                    <div class="score-input-row">
+                        <input type="text" inputmode="numeric" class="score-player1" enterkeyhint="done" placeholder="+pts" aria-label="Add score for Player 1">
+                        <button type="button" class="score-add-btn" data-target="score-player1" aria-label="Apply score for Player 1">+</button>
+                    </div>
                 </div>
 
                 <div class="player2 player">
-                    <p class="text">Player 2</p>
-                    <p class="score2">0</p>
-                    <input type="text" class="score-player2" enterkeyhint="done" placeholder="score">
+                    <div class="player-head">
+                        <span class="player-dot"></span>
+                        <p class="text">Player 2</p>
+                    </div>
+                    <p class="score-value score2">0</p>
+                    <div class="score-input-row">
+                        <input type="text" inputmode="numeric" class="score-player2" enterkeyhint="done" placeholder="+pts" aria-label="Add score for Player 2">
+                        <button type="button" class="score-add-btn" data-target="score-player2" aria-label="Apply score for Player 2">+</button>
+                    </div>
                 </div>
 
                 <div class="player3 player">
-                    <p class="text">Player 2</p>
-                    <p class="score3">0</p>
-                    <input type="text" class="score-player3" enterkeyhint="done" placeholder="score">
+                    <div class="player-head">
+                        <span class="player-dot"></span>
+                        <p class="text">Player 3</p>
+                    </div>
+                    <p class="score-value score3">0</p>
+                    <div class="score-input-row">
+                        <input type="text" inputmode="numeric" class="score-player3" enterkeyhint="done" placeholder="+pts" aria-label="Add score for Player 3">
+                        <button type="button" class="score-add-btn" data-target="score-player3" aria-label="Apply score for Player 3">+</button>
+                    </div>
                 </div>
 
                 <div class="player4 player">
-                    <p class="text">Player 2</p>
-                    <p class="score4">0</p>
-                    <input type="text" class="score-player4" enterkeyhint="done" placeholder="score">
+                    <div class="player-head">
+                        <span class="player-dot"></span>
+                        <p class="text">Player 4</p>
+                    </div>
+                    <p class="score-value score4">0</p>
+                    <div class="score-input-row">
+                        <input type="text" inputmode="numeric" class="score-player4" enterkeyhint="done" placeholder="+pts" aria-label="Add score for Player 4">
+                        <button type="button" class="score-add-btn" data-target="score-player4" aria-label="Apply score for Player 4">+</button>
+                    </div>
                 </div>
-
             </div>
-            <div class="dice-point-container">
-                <div class="dice-point-total">W</div>
-                <div class="dice-point">E</div>
-                <div class="dice-point">L</div>
-                <div class="dice-point">L</div>
-                <div class="dice-point">C</div>
+
+            <div class="dice-point-container" aria-label="Dice results">
+                <div class="dice-point-total" title="Total points">S</div>
+                <div class="dice-point">T</div>
                 <div class="dice-point">O</div>
-                <div class="dice-point">M</div>
+                <div class="dice-point">N</div>
+                <div class="dice-point">E</div>
+                <div class="dice-point">A</div>
+                <div class="dice-point">G</div>
                 <div class="dice-point">E</div>
             </div>
         </div>
     </div>
 
-    <div class="time-container">
-        <p>Time : <span class="timer-display">00:00</span></p>
-    </div>
-
-    <div class="noti-container">
+    <div class="noti-container" aria-live="polite">
     </div>
 
     <div id="rotate-notice">
