@@ -643,22 +643,66 @@ body.is-game .time-container {
     box-shadow: 0 12px 28px rgba(0, 0, 0, 0.36);
 }
 
+.hero-logo-mark {
+    display: block;
+    height: 36px;
+    width: auto;
+    filter: drop-shadow(0 2px 8px rgba(0, 0, 0, 0.55));
+}
+
+.hero-title.hero-title-logo {
+    margin: 0;
+    line-height: 0;
+}
+
+.hero-logo-img {
+    display: block;
+    width: min(360px, 78vw);
+    height: auto;
+    filter: drop-shadow(0 10px 24px rgba(0, 0, 0, 0.6));
+}
+
+.guide-logo-mark {
+    display: block;
+    height: 24px;
+    width: auto;
+}
+
+.guide-overview-row {
+    display: flex;
+    align-items: center;
+    gap: 1.5rem;
+}
+
+.guide-box-card {
+    flex: 0 0 138px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.guide-box-card img {
+    display: block;
+    width: 100%;
+    height: auto;
+    filter: drop-shadow(0 12px 22px rgba(0, 0, 0, 0.55));
+}
+
 .guide-figure img {
     display: block;
     width: 100%;
-    aspect-ratio: 16 / 9;
-    object-fit: cover;
-}
-
-.guide-figure.is-banner img {
-    aspect-ratio: 21 / 9;
-    object-position: center 42%;
+    height: auto;
 }
 
 .guide-figure.is-example {
-    max-width: 40rem;
+    max-width: 48rem;
     margin-top: 1.35rem;
     margin-bottom: 0.85rem;
+}
+
+.guide-figure.is-banner img {
+    width: 100%;
+    height: auto;
 }
 
 .guide-figure figcaption {
@@ -1173,13 +1217,19 @@ body.is-game .time-container {
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 
-    .guide-footer {
+    .guide-overview-row {
         flex-direction: column;
         align-items: flex-start;
     }
 
-    .guide-figure.is-banner img {
-        aspect-ratio: 16 / 9;
+    .guide-box-card {
+        flex: 0 0 auto;
+        width: 132px;
+    }
+
+    .guide-footer {
+        flex-direction: column;
+        align-items: flex-start;
     }
 }
 
@@ -2432,6 +2482,25 @@ body.is-game .time-container {
     background: radial-gradient(circle, color-mix(in srgb, var(--active-color) 24%, transparent) 0%, transparent 70%);
     pointer-events: none;
     transition: background 0.3s ease;
+}
+
+.character-fallback {
+    position: absolute;
+    inset: 4% 0 2% 0;
+    margin: auto;
+    z-index: 2;
+    max-width: 82%;
+    max-height: 92%;
+    object-fit: contain;
+    pointer-events: none;
+    filter: drop-shadow(0 16px 24px rgba(0, 0, 0, 0.52));
+    transition: opacity 220ms ease-out;
+}
+
+.character-stage.has-ready-model .character-fallback,
+.character-fallback[hidden] {
+    opacity: 0;
+    pointer-events: none;
 }
 
 .character-model {

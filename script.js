@@ -56,8 +56,18 @@ const setupPreview = document.querySelector('#setup-preview')
 const previewName = document.querySelector('#preview-name')
 const previewCaption = document.querySelector('#preview-caption')
 const characterModel = document.querySelector('#character-model')
+const characterFallback = document.querySelector('#character-fallback')
 const characterPlaceholder = document.querySelector('#character-placeholder')
 let isModelLoaded = false
+
+// Eagerly decode 2D meeple image so setup fallback & order wheel never wait to paint
+;(function preloadMeepleImage() {
+    try {
+        const img = new Image()
+        img.src = 'charactor.png'
+        if (img.decode) img.decode().catch(() => {})
+    } catch {}
+})()
 
 const player = document.querySelectorAll('.score-container .player')
 const scoreAddButtons = document.querySelectorAll('.score-add-btn')
@@ -736,10 +746,16 @@ function runSetupPageSlide(direction, updateFn) {
     ghost.querySelectorAll('[id]').forEach(el => el.removeAttribute('id'))
     const ghostModel = ghost.querySelector('model-viewer')
     if (ghostModel) {
-        const spacer = document.createElement('div')
-        spacer.style.width = '100%'
-        spacer.style.height = '100%'
-        ghostModel.replaceWith(spacer)
+        const ghostFallback = ghost.querySelector('.character-fallback')
+        if (ghostFallback && !ghostFallback.hidden) {
+            ghostFallback.style.opacity = '1'
+            ghostModel.replaceWith(document.createComment('ghost-model'))
+        } else {
+            const spacer = document.createElement('div')
+            spacer.style.width = '100%'
+            spacer.style.height = '100%'
+            ghostModel.replaceWith(spacer)
+        }
     }
     const ghostInput = ghost.querySelector('.setup-input')
     if (ghostInput) ghostInput.value = currentInputValue
@@ -776,10 +792,16 @@ function clearCharacterGhosts() {
 }
 
 function applyModelTint(color) {
-    if (!characterModel) return
     const meta = color && COLOR_META[color]
+    const filter = meta ? meta.filter : 'none'
+    if (characterFallback) {
+        characterFallback.style.filter = meta
+            ? `${meta.filter} drop-shadow(0 16px 24px rgba(0, 0, 0, 0.52))`
+            : 'drop-shadow(0 16px 24px rgba(0, 0, 0, 0.52))'
+    }
+    if (!characterModel) return
     // Preserve full wood grain PBR texture (baked red-magenta) and shift hue cleanly
-    characterModel.style.filter = meta ? meta.filter : 'none'
+    characterModel.style.filter = filter
     if (isModelLoaded && characterModel.model) {
         characterModel.model.materials.forEach(mat => {
             if (mat.pbrMetallicRoughness) {
@@ -874,19 +896,40 @@ prevPlayerBtn.addEventListener('click', () => {
 nextPlayerBtn.addEventListener('click', goNextPlayer)
 startBtn.addEventListener('click', start)
 
-if (characterModel) {
-    characterModel.addEventListener('load', () => {
-        isModelLoaded = true
-        characterModel.classList.add('is-ready')
-        characterPlaceholder.hidden = true
-        applyModelTint(playersData[currentSetupIdx].color)
+function markCharacterModelReady() {
+    if (!characterModel) return
+    isModelLoaded = true
+    characterModel.classList.add('is-ready')
+    if (characterStage) characterStage.classList.add('has-ready-model')
+    if (characterPlaceholder) characterPlaceholder.hidden = true
+    applyModelTint(playersData[currentSetupIdx].color)
+}
+
+if (characterFallback) {
+    characterFallback.addEventListener('error', () => {
+        characterFallback.hidden = true
+        if (!isModelLoaded && characterPlaceholder) {
+            characterPlaceholder.hidden = false
+        }
     })
+}
+
+if (characterModel) {
+    characterModel.addEventListener('load', markCharacterModelReady)
 
     characterModel.addEventListener('error', () => {
         isModelLoaded = false
         characterModel.classList.remove('is-ready')
-        characterPlaceholder.hidden = false
+        if (characterStage) characterStage.classList.remove('has-ready-model')
+        if (characterFallback && characterFallback.hidden && characterPlaceholder) {
+            characterPlaceholder.hidden = false
+        }
     })
+
+    // Guard against cached GLB finishing before our listener attached
+    if (characterModel.loaded) {
+        markCharacterModelReady()
+    }
 }
 
 const COLOR_LIST = ['red', 'blue', 'yellow', 'green']
@@ -1228,11 +1271,13 @@ function attachOrderIdleModel(slot, playerIdx, playerData) {
     }
     mv.style.filter = filter
 
-    mv.addEventListener('load', () => {
+    const markOrderModelReady = () => {
         if (!mv.isConnected || orderPhase !== 'idle') return
         mv.classList.add('is-ready')
         slot.figureEl.classList.add('has-model')
-    }, { once: true })
+    }
+
+    mv.addEventListener('load', markOrderModelReady, { once: true })
 
     mv.addEventListener('error', () => {
         if (slot.modelEl === mv) {
@@ -1244,6 +1289,9 @@ function attachOrderIdleModel(slot, playerIdx, playerData) {
 
     slot.modelEl = mv
     slot.figureEl.appendChild(mv)
+    if (mv.loaded) {
+        markOrderModelReady()
+    }
 }
 
 function ensureOrderPool() {
@@ -1563,6 +1611,93 @@ function playWheelWinSound() {
             osc.start(start)
             osc.stop(start + dur + 0.02)
         })
+    } catch {}
+}
+
+function playSingleDiceTap(ctx, startTime, freqBase, volume) {
+    const osc = ctx.createOscillator()
+    const oscGain = ctx.createGain()
+    osc.type = 'triangle'
+    osc.frequency.setValueAtTime(freqBase, startTime)
+    osc.frequency.exponentialRampToValueAtTime(Math.max(120, freqBase * 0.34), startTime + 0.032)
+    oscGain.gain.setValueAtTime(0.001, startTime)
+    oscGain.gain.linearRampToValueAtTime(volume, startTime + 0.002)
+    oscGain.gain.exponentialRampToValueAtTime(0.001, startTime + 0.042)
+    osc.connect(oscGain)
+    oscGain.connect(ctx.destination)
+    osc.start(startTime)
+    osc.stop(startTime + 0.046)
+
+    if (orderNoiseBuffer) {
+        const noise = ctx.createBufferSource()
+        noise.buffer = orderNoiseBuffer
+        const filter = ctx.createBiquadFilter()
+        filter.type = 'bandpass'
+        filter.frequency.setValueAtTime(freqBase * 2.4, startTime)
+        filter.Q.setValueAtTime(2.2, startTime)
+        const noiseGain = ctx.createGain()
+        noiseGain.gain.setValueAtTime(0.001, startTime)
+        noiseGain.gain.linearRampToValueAtTime(volume * 0.7, startTime + 0.0015)
+        noiseGain.gain.exponentialRampToValueAtTime(0.001, startTime + 0.024)
+        noise.connect(filter)
+        filter.connect(noiseGain)
+        noiseGain.connect(ctx.destination)
+        noise.start(startTime)
+        noise.stop(startTime + 0.028)
+    }
+}
+
+function playDiceClackSound(diceCount = 1, progress = 0) {
+    const ctx = unlockOrderAudio()
+    if (!ctx || ctx.state !== 'running') return
+
+    try {
+        const t = ctx.currentTime
+        const taps = diceCount >= 4 ? 2 : 1
+        const baseVol = Math.min(0.22, 0.1 + diceCount * 0.015)
+        for (let i = 0; i < taps; i++) {
+            const delay = i === 0 ? 0 : 0.018 + Math.random() * 0.018
+            const pitch = 780 - progress * 220 + (Math.random() * 340 - 150)
+            const vol = baseVol * (i === 0 ? 1 : 0.65)
+            playSingleDiceTap(ctx, t + delay, pitch, vol)
+        }
+    } catch {}
+}
+
+function playDiceSettleSound(diceCount = 1) {
+    const ctx = unlockOrderAudio()
+    if (!ctx || ctx.state !== 'running') return
+
+    try {
+        const t = ctx.currentTime
+        const clatter = Math.min(3, Math.max(1, Math.ceil(diceCount / 2)))
+        for (let i = 0; i < clatter; i++) {
+            const delay = i * (0.026 + Math.random() * 0.014)
+            const pitch = 520 - i * 85 + (Math.random() * 110 - 55)
+            const vol = (0.20 + Math.min(diceCount, 7) * 0.01) * Math.pow(0.68, i)
+            playSingleDiceTap(ctx, t + delay, pitch, vol)
+        }
+    } catch {}
+}
+
+function playBonusSound() {
+    const ctx = unlockOrderAudio()
+    if (!ctx || ctx.state !== 'running') return
+
+    try {
+        const t = ctx.currentTime
+        const osc = ctx.createOscillator()
+        const gain = ctx.createGain()
+        osc.type = 'triangle'
+        osc.frequency.setValueAtTime(587.33, t)
+        osc.frequency.exponentialRampToValueAtTime(880, t + 0.075)
+        gain.gain.setValueAtTime(0.001, t)
+        gain.gain.linearRampToValueAtTime(0.16, t + 0.008)
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.2)
+        osc.connect(gain)
+        gain.connect(ctx.destination)
+        osc.start(t)
+        osc.stop(t + 0.22)
     } catch {}
 }
 
@@ -2079,6 +2214,7 @@ function triggerDicePop(el, delayMs = 0) {
 }
 
 function rollDice(n) {
+    unlockOrderAudio()
     if (n === '+1') {
         if (isRollingDice) {
             settleRollImmediately()
@@ -2086,6 +2222,7 @@ function rollDice(n) {
         totalPoints += 1
         total.innerText = totalPoints
         triggerDicePop(total, 0)
+        playBonusSound()
         updateSupplyDisplay(totalPoints)
         showRollToast('+1', totalPoints)
         return
@@ -2116,6 +2253,7 @@ function rollDice(n) {
         total.innerText = totalPoints
         pendingRollFinals = null
         isRollingDice = false
+        playDiceSettleSound(n)
         updateSupplyDisplay(totalPoints)
         showRollToast(n, totalPoints)
         return
@@ -2143,6 +2281,7 @@ function rollDice(n) {
                 lastFaces[i] = nextFace
                 dicePoints[i].innerText = nextFace
             }
+            playDiceClackSound(n, progress)
 
             // Decelerate from ~45ms to ~115ms per tick as all dice settle together
             const nextDelay = Math.round(45 + progress * progress * 70)
@@ -2163,6 +2302,7 @@ function rollDice(n) {
         triggerDicePop(total, 0)
         pendingRollFinals = null
         isRollingDice = false
+        playDiceSettleSound(n)
         updateSupplyDisplay(totalPoints)
         showRollToast(n, totalPoints)
     }

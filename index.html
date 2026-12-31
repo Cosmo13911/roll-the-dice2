@@ -12,6 +12,7 @@
         rel="stylesheet">
     <link rel="stylesheet" href="style.css">
     <link rel="preload" href="charactor.glb" as="fetch" crossorigin>
+    <link rel="preload" href="charactor.png" as="image">
     <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/3.5.0/model-viewer.min.js"></script>
 </head>
 
@@ -21,22 +22,16 @@
         <div class="hero-scrim" aria-hidden="true"></div>
 
         <header class="hero-header">
-            <a class="hero-brand" href="#/home">
-                <svg class="hero-mark" width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                    <rect x="3" y="3" width="18" height="18" rx="4" stroke="currentColor" stroke-width="1.8"/>
-                    <circle cx="8.5" cy="8.5" r="1.4" fill="currentColor"/>
-                    <circle cx="15.5" cy="8.5" r="1.4" fill="currentColor"/>
-                    <circle cx="12" cy="12" r="1.4" fill="currentColor"/>
-                    <circle cx="8.5" cy="15.5" r="1.4" fill="currentColor"/>
-                    <circle cx="15.5" cy="15.5" r="1.4" fill="currentColor"/>
-                </svg>
-                <span>Stone Age</span>
+            <a class="hero-brand" href="#/home" aria-label="Stone Age">
+                <img class="hero-logo-mark" src="picture/stone-age-logo.png" alt="Stone Age">
             </a>
             <span class="hero-meta">2–4 Players · Tabletop Companion</span>
         </header>
 
         <main class="hero-content">
-            <h1 class="hero-title">Stone Age</h1>
+            <h1 class="hero-title hero-title-logo">
+                <img class="hero-logo-img" src="picture/stone-age-logo.png" alt="Stone Age">
+            </h1>
             <p class="hero-desc">
                 Roll up to seven dice, calculate every resource instantly, and keep score around the table without slowing the game down.
             </p>
@@ -89,15 +84,7 @@
         <header class="guide-navbar">
             <div class="guide-navbar-inner">
                 <a class="guide-back-link" href="#/home" aria-label="กลับหน้าแรก Stone Age">
-                    <svg class="hero-mark" width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                        <rect x="3" y="3" width="18" height="18" rx="4" stroke="currentColor" stroke-width="1.8"/>
-                        <circle cx="8.5" cy="8.5" r="1.4" fill="currentColor"/>
-                        <circle cx="15.5" cy="8.5" r="1.4" fill="currentColor"/>
-                        <circle cx="12" cy="12" r="1.4" fill="currentColor"/>
-                        <circle cx="8.5" cy="15.5" r="1.4" fill="currentColor"/>
-                        <circle cx="15.5" cy="15.5" r="1.4" fill="currentColor"/>
-                    </svg>
-                    <span>Stone Age</span>
+                    <img class="guide-logo-mark" src="picture/stone-age-logo.png" alt="Stone Age">
                     <span class="guide-back-divider" aria-hidden="true">·</span>
                     <span class="guide-back-label">หน้าแรก</span>
                 </a>
@@ -134,12 +121,17 @@
                     <section class="guide-block" id="guide-overview">
                         <h3 class="guide-block-title">ภาพรวมเกม</h3>
                         <figure class="guide-figure is-banner">
-                            <img src="background.jpeg" alt="ภาพหมู่บ้านยุคหินในเกม Stone Age" loading="lazy">
-                            <figcaption>หมู่บ้านยุคหิน: ส่งคนงานออกเก็บทรัพยากร พัฒนาเครื่องมือ และเลี้ยงดูเผ่าเพื่อทำคะแนนสูงสุด</figcaption>
+                            <img src="picture/stone-age-scene.png" alt="ภาพการเล่นจริงบนกระดาน Stone Age จาก Hans im Glück" loading="lazy">
+                            <figcaption>ภาพจริงจากผู้ผลิต (Hans im Glück): ส่งคนงานลงไร่นา กระท่อม ช่างทำเครื่องมือ และแม่น้ำเพื่อเก็บทอง</figcaption>
                         </figure>
-                        <p class="guide-text">
-                            <strong>Stone Age</strong> เป็นเกมแนวจัดวางคนงาน (<em>Worker Placement</em>) ผสมการทอยเต๋า ผู้เล่นจะรับบทหัวหน้าเผ่าในยุคหิน ส่งคนงานออกไปเก็บทรัพยากร ล่าสัตว์ พัฒนาเครื่องมือ ขยายเผ่า สร้างอาคาร และสะสมการ์ดอารยธรรม เพื่อทำ<strong>คะแนนชัยชนะ (VP) สูงสุด</strong>เมื่อจบเกม
-                        </p>
+                        <div class="guide-overview-row">
+                            <div class="guide-box-card">
+                                <img src="picture/stone-age-box.png" alt="กล่องบอร์ดเกม Stone Age ของแท้" loading="lazy">
+                            </div>
+                            <p class="guide-text">
+                                <strong>Stone Age</strong> เป็นเกมแนวจัดวางคนงาน (<em>Worker Placement</em>) ผสมการทอยเต๋า ผู้เล่นจะรับบทหัวหน้าเผ่าในยุคหิน ส่งคนงานออกไปเก็บทรัพยากร ล่าสัตว์ พัฒนาเครื่องมือ ขยายเผ่า สร้างอาคาร และสะสมการ์ดอารยธรรม เพื่อทำ<strong>คะแนนชัยชนะ (VP) สูงสุด</strong>เมื่อจบเกม
+                            </p>
+                        </div>
                         <div class="guide-facts">
                             <div class="guide-fact">
                                 <span class="guide-fact-label">จำนวนผู้เล่น</span>
@@ -163,8 +155,8 @@
                     <section class="guide-block" id="guide-setup">
                         <h3 class="guide-block-title">การเตรียมเกม (Setup)</h3>
                         <figure class="guide-figure">
-                            <img src="picture/guide-setup.jpg" alt="ตัวอย่างการจัดวางอุปกรณ์เกม Stone Age บนโต๊ะ" loading="lazy">
-                            <figcaption>อุปกรณ์หลัก: ถ้วยหนังและเต๋า 7 ลูก, กองไทล์อาคาร, การ์ดอารยธรรม 4 ใบ, กองทรัพยากร (ไม้/ดิน/หิน/ทอง), โทเค็นอาหาร และคนงานสีละ 5 ตัว</figcaption>
+                            <img src="picture/guide-setup.jpg" alt="ผังกระดานและตำแหน่งวางอุปกรณ์จริงจากคู่มือทางการของ Stone Age" loading="lazy">
+                            <figcaption>ผังกระดานจริงจากคู่มือทางการ (Hans im Glück / Z-Man Games): แสดงตำแหน่งอาหาร ไม้ ดิน หิน ทอง เครื่องมือ กองอาคาร และการ์ดอารยธรรม 4 ใบ</figcaption>
                         </figure>
                         <ol class="guide-steps">
                             <li>วางกระดานหลักไว้กลางโต๊ะ พร้อม<strong>ลูกเต๋า 7 ลูก</strong>และถ้วยหนังไว้ใกล้มือ</li>
@@ -180,8 +172,8 @@
                     <section class="guide-block" id="guide-phases">
                         <h3 class="guide-block-title">ลำดับการเล่นในแต่ละรอบ (3 เฟส)</h3>
                         <figure class="guide-figure">
-                            <img src="picture/guide-phases.jpg" alt="ภาพประกอบ 3 เฟสต่อรอบ: วางคนงาน ทอยเต๋าทำแอคชัน และเลี้ยงคนรอบกองไฟ" loading="lazy">
-                            <figcaption>ซ้าย: วางคนงาน · กลาง: ทอยเต๋าและทำแอคชัน · ขวา: เลี้ยงคนในเผ่า</figcaption>
+                            <img src="picture/guide-phases.jpg" alt="ตัวอย่างการวางคนงานจริงจากคู่มือทางการของ Stone Age" loading="lazy">
+                            <figcaption>ตัวอย่างการวางจริงจากคู่มือ: แดงวาง 1 ตัวที่การ์ดอารยธรรม · น้ำเงินวาง 5 ตัวที่ลานล่าสัตว์ · เขียววาง 2 ตัวที่กระท่อม · เหลืองวาง 1 ตัวที่ไทล์อาคาร</figcaption>
                         </figure>
                         <div class="guide-phase-grid">
                             <div class="guide-phase-card">
@@ -252,8 +244,8 @@
                             </div>
                         </div>
                         <figure class="guide-figure is-example">
-                            <img src="picture/guide-dice.jpg" alt="ตัวอย่างการทอยเต๋า 3 ลูกได้ 4, 4, 5 บวกเครื่องมือ 2 ใบ ได้หิน 3 ชิ้น" loading="lazy">
-                            <figcaption>ตัวอย่างจริง: ทอย 3 ลูกได้ 4 + 4 + 5 = 13 → ใช้เครื่องมือ +2 เป็น 15 → หาร 5 ได้หิน 3 ชิ้น</figcaption>
+                            <img src="picture/guide-dice.jpg" alt="ตัวอย่างการทอยเต๋าจริงจากคู่มือทางการของ Stone Age" loading="lazy">
+                            <figcaption>ตัวอย่างจริงจากคู่มือ: บน — ล่าสัตว์ 5 ลูกได้ 14 → ได้อาหาร 7 หน่วย · ล่าง — แม่น้ำ 3 ลูกได้ 7 + เครื่องมือ +2 สามใบ = 13 → ได้ทอง 2 ก้อน</figcaption>
                         </figure>
                         <p class="guide-example">
                             <strong>ตัวอย่าง:</strong> วางคนงาน 3 ตัวที่เหมืองหิน (÷5) ทอยได้ 4 + 4 + 5 = 13 แล้วใช้เครื่องมือ +2 เป็น 15 → 15 ÷ 5 = <strong>ได้หิน 3 ชิ้น</strong>
@@ -263,8 +255,8 @@
                     <section class="guide-block" id="guide-village">
                         <h3 class="guide-block-title">พื้นที่หมู่บ้าน, อาคาร และการ์ดอารยธรรม</h3>
                         <figure class="guide-figure">
-                            <img src="picture/guide-village.jpg" alt="พื้นที่หมู่บ้านทั้ง 3 แห่ง: ช่างทำเครื่องมือ กระท่อม และไร่นา" loading="lazy">
-                            <figcaption>ซ้าย: ช่างทำเครื่องมือ (1 ตัว) · กลาง: กระท่อม (2 ตัว) · ขวา: ไร่นา (1 ตัว)</figcaption>
+                            <img src="picture/guide-village.jpg" alt="ช่องหมู่บ้านจริงทั้ง 3 ช่องจากคู่มือทางการของ Stone Age" loading="lazy">
+                            <figcaption>ช่องหมู่บ้านจริงจากคู่มือ: ช่างทำเครื่องมือ (1 ตัว) · กระท่อม (2 ตัว) · ไร่นา (1 ตัว)</figcaption>
                         </figure>
                         <div class="guide-two-col">
                             <div class="guide-panel">
@@ -291,7 +283,7 @@
                         <h3 class="guide-block-title">การเลี้ยงคนในเผ่า (Feeding)</h3>
                         <div class="guide-feeding-visual" aria-label="แผนภาพการจ่ายอาหารและใช้ทรัพยากรแทน">
                             <div class="guide-feed-step">
-                                <img src="charactor.png" alt="ตัวคนงาน" class="guide-feed-meeple" loading="lazy">
+                                <img src="charactor.png" alt="ตัวคนงาน" class="guide-feed-meeple">
                                 <span>คนงาน 1 ตัว</span>
                             </div>
                             <span class="guide-feed-op">=</span>
@@ -336,8 +328,8 @@
                         </div>
 
                         <figure class="guide-figure">
-                            <img src="picture/guide-scoring.jpg" alt="ตัวอย่างการ์ดอารยธรรมพื้นเขียว การ์ดพื้นสีทราย ทรัพยากรคงเหลือ และไทล์อาคารตอนจบเกม" loading="lazy">
-                            <figcaption>ซ้าย: การ์ดพื้นเขียว (Culture n²) · กลาง: การ์ดพื้นสีทราย (ตัวคูณอาชีพ) · ขวา: ทรัพยากรคงเหลือ (1 VP/ชิ้น) และไทล์อาคาร</figcaption>
+                            <img src="picture/guide-scoring.jpg" alt="ตัวอย่างการนับคะแนนการ์ดอารยธรรมจริงจากคู่มือทางการของ Stone Age" loading="lazy">
+                            <figcaption>ตัวอย่างจริงจากคู่มือ: ด้านบนการ์ดพื้นเขียว (Culture 5² = 25 คะแนน) · ด้านล่างการ์ดพื้นสีทรายตัวคูณทั้ง 4 อาชีพ (Farmers / Tool Makers / Builders / Shamans)</figcaption>
                         </figure>
                         <div class="guide-scoring-grid">
                             <div class="guide-score-card">
@@ -485,6 +477,15 @@
 
                 <div class="character-stage" id="character-stage">
                     <div class="character-glow" id="character-glow" aria-hidden="true"></div>
+                    <img
+                        id="character-fallback"
+                        class="character-fallback"
+                        src="charactor.png"
+                        alt=""
+                        aria-hidden="true"
+                        decoding="sync"
+                        fetchpriority="high"
+                    >
                     <model-viewer
                         id="character-model"
                         class="character-model"
