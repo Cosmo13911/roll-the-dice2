@@ -24,7 +24,19 @@ const total = document.querySelector('.dice-point-total')
 const heroSection = document.querySelector('.hero')
 
 const formContainer = document.querySelector('.form')
+const orderPage = document.querySelector('#order-page')
+const orderPointer = document.querySelector('#order-pointer')
+const orderPointerBody = orderPointer ? orderPointer.querySelector('.order-pointer-body') : null
+const orderWheelViewport = document.querySelector('#order-wheel-viewport')
+const orderTrack = document.querySelector('#order-track')
+const orderResults = document.querySelector('#order-results')
+const orderHint = document.querySelector('#order-hint')
 const gameContainer = document.querySelector('.container')
+
+const scoreContainer = document.querySelector('#score-container')
+const turnPointer = document.querySelector('#turn-pointer')
+const nextTurnBtn = document.querySelector('#next-turn-btn')
+const roundDisplay = document.querySelector('#round-display')
 
 const setupStepLabel = document.querySelector('#setup-step-label')
 const setupDots = document.querySelectorAll('.setup-dot')
@@ -48,6 +60,7 @@ let isModelLoaded = false
 
 const player = document.querySelectorAll('.score-container .player')
 const scoreAddButtons = document.querySelectorAll('.score-add-btn')
+const scoreQuickButtons = document.querySelectorAll('.score-quick-btn')
 
 const timeDisplay = document.querySelector('.timer-display')
 const timeCotainer = document.querySelector('.time-container')
@@ -79,9 +92,26 @@ let scorePlayer4 = 0
 
 let secondsCount = 0
 let timerInterval = null
+let hasSetupPlayers = false
 let hasStartedGame = false
 
-const VALID_ROUTES = ['/home', '/start', '/game']
+let activePlayers = []
+let remainingOrderPlayers = []
+let turnOrderList = []
+let firstPlayerIdx = 0
+let currentTurnIdx = 0
+let roundNumber = 1
+
+let orderPhase = 'idle'
+let orderRafId = null
+let orderFinalLineupTimer = null
+let orderPendingSpin = null
+let orderPool = []
+let orderCurrentTrackPos = 0
+let orderLastTickIdx = null
+let orderWinnerIdx = 0
+
+const VALID_ROUTES = ['/home', '/start', '/order', '/game']
 let currentActiveRoute = null
 let routeTransitionTimer = null
 let lastPointerOrigin = null
@@ -100,6 +130,7 @@ function getRevealOrigin() {
 function getRouteSection(route) {
     if (route === '/home') return heroSection
     if (route === '/start') return formContainer
+    if (route === '/order') return orderPage
     return gameContainer
 }
 
@@ -123,37 +154,55 @@ function clearTransitionClasses(el) {
     el.style.transition = ''
 }
 
+function setBodyRouteClass(activeRoute) {
+    document.body.classList.remove('is-hero', 'is-start', 'is-order', 'is-game')
+    if (activeRoute === '/home') document.body.classList.add('is-hero')
+    else if (activeRoute === '/start') document.body.classList.add('is-start')
+    else if (activeRoute === '/order') document.body.classList.add('is-order')
+    else document.body.classList.add('is-game')
+}
+
 function applyRouteDOM(activeRoute) {
-    document.body.classList.remove('is-hero', 'is-start', 'is-game')
+    setBodyRouteClass(activeRoute)
     if (heroSection) {
         heroSection.classList.remove('is-hidden')
     }
     clearTransitionClasses(heroSection)
     clearTransitionClasses(formContainer)
+    clearTransitionClasses(orderPage)
     clearTransitionClasses(gameContainer)
 
-    if (activeRoute === '/home') {
-        document.body.classList.add('is-hero')
-    } else if (activeRoute === '/start') {
-        document.body.classList.add('is-start')
-        if (heroSection) heroSection.classList.add('is-hidden')
-    } else {
-        document.body.classList.add('is-game')
-        if (heroSection) heroSection.classList.add('is-hidden')
+    if (activeRoute !== '/home' && heroSection) {
+        heroSection.classList.add('is-hidden')
+        window.scrollTo(0, 0)
     }
     formContainer.style.display = ''
     gameContainer.style.display = ''
     timeCotainer.style.display = ''
+
+    if (activeRoute === '/order') {
+        renderOrderIdleFrame()
+    }
+    if (activeRoute === '/game' && hasStartedGame) {
+        requestAnimationFrame(() => positionTurnPointer({ immediate: true }))
+    }
 }
 
 function renderRoute(route, options = {}) {
     let activeRoute = VALID_ROUTES.includes(route) ? route : '/home'
     const { immediate = false } = options
 
-    if (activeRoute === '/game' && !hasStartedGame) {
+    if (activeRoute === '/order' && !hasSetupPlayers) {
         activeRoute = '/home'
         if (window.location.hash !== '#/home') {
             window.history.replaceState(null, '', '#/home')
+        }
+    }
+
+    if (activeRoute === '/game' && !hasStartedGame) {
+        activeRoute = hasSetupPlayers ? '/order' : '/home'
+        if (window.location.hash !== `#${activeRoute}`) {
+            window.history.replaceState(null, '', `#${activeRoute}`)
         }
     }
 
@@ -180,13 +229,18 @@ function renderRoute(route, options = {}) {
 
     clearTransitionClasses(heroSection)
     clearTransitionClasses(formContainer)
+    clearTransitionClasses(orderPage)
     clearTransitionClasses(gameContainer)
     if (heroSection) heroSection.classList.remove('is-hidden')
 
-    document.body.classList.remove('is-hero', 'is-start', 'is-game')
-    if (activeRoute === '/home') document.body.classList.add('is-hero')
-    else if (activeRoute === '/start') document.body.classList.add('is-start')
-    else document.body.classList.add('is-game')
+    setBodyRouteClass(activeRoute)
+
+    if (activeRoute === '/order') {
+        requestAnimationFrame(() => renderOrderIdleFrame())
+    }
+    if (activeRoute === '/game' && hasStartedGame) {
+        requestAnimationFrame(() => positionTurnPointer({ immediate: true }))
+    }
 
     leavingEl.classList.add('is-reveal-under')
     enteringEl.classList.add('is-reveal-top')
@@ -251,9 +305,60 @@ if (!window.location.hash) {
     renderRoute(getCurrentRoute(), { immediate: true })
 }
 
-// formContainer.style.display = 'none'
-// gameContainer.style.display = 'flex'
-// timer()
+/* ===========================
+   Home How-to-Play Guide Nav
+   =========================== */
+const heroGuideBtn = document.querySelector('#hero-guide-btn')
+const guideBackTopBtn = document.querySelector('#guide-back-top-btn')
+const guideSection = document.querySelector('#how-to-play')
+const guideNavLinks = document.querySelectorAll('.guide-nav-link')
+const guideBlocks = document.querySelectorAll('.guide-block')
+
+function getScrollBehavior() {
+    return window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'
+}
+
+if (heroGuideBtn && guideSection) {
+    heroGuideBtn.addEventListener('click', () => {
+        guideSection.scrollIntoView({ behavior: getScrollBehavior(), block: 'start' })
+    })
+}
+
+if (guideBackTopBtn) {
+    guideBackTopBtn.addEventListener('click', () => {
+        window.scrollTo({ top: 0, behavior: getScrollBehavior() })
+    })
+}
+
+guideNavLinks.forEach(link => {
+    link.addEventListener('click', (e) => {
+        e.preventDefault()
+        const targetId = link.getAttribute('href')
+        if (!targetId) return
+        const target = document.querySelector(targetId)
+        if (!target) return
+        guideNavLinks.forEach(item => item.classList.toggle('is-active', item === link))
+        target.scrollIntoView({ behavior: getScrollBehavior(), block: 'start' })
+    })
+})
+
+if (window.IntersectionObserver && guideBlocks.length > 0 && guideNavLinks.length > 0) {
+    const guideObserver = new IntersectionObserver((entries) => {
+        const visible = entries
+            .filter(entry => entry.isIntersecting)
+            .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)
+        if (visible.length === 0) return
+        const activeId = `#${visible[0].target.id}`
+        guideNavLinks.forEach(link => {
+            link.classList.toggle('is-active', link.getAttribute('href') === activeId)
+        })
+    }, {
+        rootMargin: '-18% 0px -65% 0px',
+        threshold: 0
+    })
+
+    guideBlocks.forEach(block => guideObserver.observe(block))
+}
 
 dices.forEach(e => e.addEventListener('click', () => {
     const index = e.innerText.trim()
@@ -267,15 +372,30 @@ dices.forEach(e => e.addEventListener('click', () => {
     console.log(`Index : ${index}`)
 }))
 
-inputScorePlayer1.addEventListener('keydown', addScore)
-inputScorePlayer2.addEventListener('keydown', addScore)
-inputScorePlayer3.addEventListener('keydown', addScore)
-inputScorePlayer4.addEventListener('keydown', addScore)
+;[inputScorePlayer1, inputScorePlayer2, inputScorePlayer3, inputScorePlayer4].forEach(input => {
+    input.addEventListener('keydown', addScore)
+    input.addEventListener('input', () => {
+        const raw = input.value
+        const isNegative = raw.trimStart().startsWith('-')
+        const digits = raw.replace(/\D/g, '')
+        const cleaned = isNegative ? `-${digits}` : digits
+        if (raw !== cleaned) input.value = cleaned
+    })
+})
 
 scoreAddButtons.forEach(btn => {
     btn.addEventListener('click', () => {
         const input = document.querySelector(`.${btn.dataset.target}`)
         if (input) addScore(input)
+    })
+})
+
+scoreQuickButtons.forEach(btn => {
+    btn.addEventListener('click', () => {
+        const target = btn.dataset.target
+        const delta = Number(btn.dataset.delta)
+        if (!target || isNaN(delta)) return
+        applyScoreDelta(target, delta)
     })
 })
 
@@ -783,6 +903,757 @@ function timer() {
     }, 1000)
 }
 
+/* ===========================
+   First Player Randomizer Wheel
+   =========================== */
+const SPIN_EASE_SAMPLES = 1000
+const SPIN_EASE_TABLE = (() => {
+    const table = new Float64Array(SPIN_EASE_SAMPLES + 1)
+    let sum = 0
+    for (let i = 1; i <= SPIN_EASE_SAMPLES; i++) {
+        const t = i / SPIN_EASE_SAMPLES
+        const v = Math.pow(t, 0.4) * Math.pow(1 - t, 2.3)
+        sum += v
+        table[i] = sum
+    }
+    for (let i = 1; i <= SPIN_EASE_SAMPLES; i++) {
+        table[i] /= sum
+    }
+    return table
+})()
+
+function sampleSpinEase(t) {
+    if (t <= 0) return 0
+    if (t >= 1) return 1
+    const scaled = t * SPIN_EASE_SAMPLES
+    const idx = Math.floor(scaled)
+    const frac = scaled - idx
+    const a = SPIN_EASE_TABLE[idx]
+    const b = SPIN_EASE_TABLE[Math.min(idx + 1, SPIN_EASE_SAMPLES)]
+    return a + (b - a) * frac
+}
+
+function easeInOutCubic(t) {
+    return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2
+}
+
+function formatOrdinal(num) {
+    if (num === 1) return '1st'
+    if (num === 2) return '2nd'
+    if (num === 3) return '3rd'
+    return `${num}th`
+}
+
+function renderOrderResults() {
+    if (!orderResults) return
+    orderResults.innerHTML = ''
+    turnOrderList.forEach((p, idx) => {
+        if (idx > 0) {
+            const sep = document.createElement('span')
+            sep.className = 'order-result-sep'
+            sep.setAttribute('aria-hidden', 'true')
+            sep.innerText = '→'
+            orderResults.appendChild(sep)
+        }
+        const chip = document.createElement('div')
+        chip.className = 'order-result-chip'
+        const accent = COLOR_META[p.color]?.hex || '#e09132'
+        chip.style.setProperty('--chip-accent', accent)
+
+        const rank = document.createElement('span')
+        rank.className = 'order-result-rank'
+        rank.innerText = String(idx + 1)
+
+        const name = document.createElement('span')
+        name.innerText = p.name
+
+        chip.append(rank, name)
+        orderResults.appendChild(chip)
+    })
+}
+
+function getOrderStrides() {
+    const n = Math.max(remainingOrderPlayers.length, 2)
+    const width = (orderWheelViewport && orderWheelViewport.clientWidth) || window.innerWidth
+    const idleStride = Math.max(88, Math.min(255, Math.floor((width - 40) / n)))
+    const spinStride = Math.max(122, Math.min(248, width * 0.21))
+    return { idleStride, spinStride }
+}
+
+function createOrderCardElement() {
+    const card = document.createElement('div')
+    card.className = 'order-card'
+
+    const head = document.createElement('div')
+    head.className = 'order-card-head'
+
+    const dot = document.createElement('span')
+    dot.className = 'order-card-dot'
+
+    const rank = document.createElement('span')
+    rank.className = 'order-card-rank'
+
+    const nameEl = document.createElement('span')
+    nameEl.className = 'order-card-name'
+    head.append(dot, rank, nameEl)
+
+    const figure = document.createElement('div')
+    figure.className = 'order-card-figure'
+
+    const glow = document.createElement('div')
+    glow.className = 'order-card-glow'
+
+    const img = document.createElement('img')
+    img.className = 'order-card-img'
+    img.src = 'charactor.png'
+    img.alt = ''
+    img.draggable = false
+
+    const pedestal = document.createElement('div')
+    pedestal.className = 'order-card-pedestal'
+
+    figure.append(glow, img, pedestal)
+    card.append(head, figure)
+
+    return { el: card, rankEl: rank, nameEl, imgEl: img, lastPlayerIdx: -1 }
+}
+
+function ensureOrderPool() {
+    if (!orderTrack) return
+    const width = (orderWheelViewport && orderWheelViewport.clientWidth) || window.innerWidth
+    const needed = Math.max(9, Math.ceil(width / 110) + 4)
+    const oddNeeded = needed % 2 === 0 ? needed + 1 : needed
+    if (orderPool.length >= oddNeeded) return
+    while (orderPool.length < oddNeeded) {
+        const slot = createOrderCardElement()
+        orderPool.push(slot)
+        orderTrack.appendChild(slot.el)
+    }
+}
+
+function bindOrderCard(slot, playerIdx) {
+    if (slot.lastPlayerIdx === playerIdx) return
+    const p = remainingOrderPlayers[playerIdx]
+    if (!p) return
+    slot.lastPlayerIdx = playerIdx
+    const meta = COLOR_META[p.color]
+    slot.el.dataset.color = p.color
+    slot.nameEl.innerText = p.name
+    slot.imgEl.style.filter = meta
+        ? `${meta.filter} drop-shadow(0 16px 24px rgba(0, 0, 0, 0.55))`
+        : 'drop-shadow(0 16px 24px rgba(0, 0, 0, 0.55))'
+}
+
+function setOrderPhaseClass(phase) {
+    orderPhase = phase
+    if (!orderPage) return
+    orderPage.classList.remove('is-idle', 'is-centering', 'is-spinning', 'is-round-winner', 'is-winner')
+    if (phase !== 'winner') {
+        orderPage.classList.remove('is-final-lineup')
+    }
+    orderPage.classList.add(`is-${phase}`)
+}
+
+function stopOrderAnimation() {
+    if (orderRafId !== null) {
+        cancelAnimationFrame(orderRafId)
+        orderRafId = null
+    }
+    if (orderFinalLineupTimer !== null) {
+        clearTimeout(orderFinalLineupTimer)
+        orderFinalLineupTimer = null
+    }
+}
+
+function setOrderPointerColor(playerIdx) {
+    if (!orderPointer || !remainingOrderPlayers[playerIdx]) return
+    const meta = COLOR_META[remainingOrderPlayers[playerIdx].color]
+    if (meta) {
+        orderPointer.style.setProperty('--order-pointer-color', meta.hex)
+    }
+}
+
+function triggerOrderPointerTick(reverse = false) {
+    if (!orderPointerBody) return
+    const cls = reverse ? 'is-tick-reverse' : 'is-tick'
+    orderPointerBody.classList.remove('is-tick', 'is-tick-reverse')
+    void orderPointerBody.offsetWidth
+    orderPointerBody.classList.add(cls)
+}
+
+function renderOrderFinalLineup() {
+    if (!orderTrack || turnOrderList.length === 0) return
+    ensureOrderPool()
+    if (orderPage) {
+        orderPage.classList.add('is-final-lineup')
+    }
+
+    const n = turnOrderList.length
+    const width = (orderWheelViewport && orderWheelViewport.clientWidth) || window.innerWidth
+    const stride = Math.max(92, Math.min(255, Math.floor((width - 40) / n)))
+    const center = (n - 1) / 2
+
+    orderPool.forEach((slot, i) => {
+        slot.el.classList.remove('is-winner-card', 'is-first-rank')
+        if (i < n) {
+            const p = turnOrderList[i]
+            const meta = COLOR_META[p.color]
+            slot.lastPlayerIdx = -1
+            slot.el.dataset.color = p.color
+            slot.rankEl.innerText = String(i + 1)
+            slot.nameEl.innerText = p.name
+            slot.imgEl.style.filter = meta
+                ? `${meta.filter} drop-shadow(0 16px 24px rgba(0, 0, 0, 0.55))`
+                : 'drop-shadow(0 16px 24px rgba(0, 0, 0, 0.55))'
+            const dx = (i - center) * stride
+            const scale = i === 0 ? 1.08 : 0.96
+            slot.el.classList.toggle('is-first-rank', i === 0)
+            slot.el.style.visibility = 'visible'
+            slot.el.style.opacity = i === 0 ? '1' : '0.88'
+            slot.el.style.zIndex = String(10 - i)
+            slot.el.style.transform = `translate3d(${dx.toFixed(1)}px, -50%, 0) scale(${scale})`
+        } else {
+            slot.el.style.opacity = '0'
+            slot.el.style.visibility = 'hidden'
+        }
+    })
+}
+
+function renderOrderIdleFrame() {
+    if (!orderTrack || remainingOrderPlayers.length === 0) return
+    if (orderPhase === 'centering' || orderPhase === 'spinning') return
+    if (orderPhase === 'winner' && orderPage && orderPage.classList.contains('is-final-lineup')) {
+        renderOrderFinalLineup()
+        return
+    }
+    if (orderPhase === 'round-winner' || orderPhase === 'winner') {
+        renderOrderWheelAt(orderCurrentTrackPos, { winnerMode: true })
+        return
+    }
+    ensureOrderPool()
+    const n = remainingOrderPlayers.length
+    const { idleStride } = getOrderStrides()
+    const center = (n - 1) / 2
+    orderCurrentTrackPos = center
+
+    orderPool.forEach((slot, i) => {
+        slot.el.classList.remove('is-winner-card')
+        if (i < n) {
+            bindOrderCard(slot, i)
+            const dx = (i - center) * idleStride
+            slot.el.style.opacity = '1'
+            slot.el.style.zIndex = '2'
+            slot.el.style.transform = `translate3d(${dx}px, -50%, 0) scale(1)`
+            slot.el.style.visibility = 'visible'
+        } else {
+            slot.el.style.opacity = '0'
+            slot.el.style.visibility = 'hidden'
+        }
+    })
+}
+
+function renderOrderWheelAt(trackPos, options = {}) {
+    if (!orderTrack || remainingOrderPlayers.length === 0) return
+    const { cloneFade = 1, strideOverride = null, winnerMode = false } = options
+    ensureOrderPool()
+
+    const n = remainingOrderPlayers.length
+    const { spinStride } = getOrderStrides()
+    const stride = strideOverride !== null ? strideOverride : spinStride
+    const centerInt = Math.round(trackPos)
+    const halfPool = Math.floor(orderPool.length / 2)
+
+    orderPool.forEach((slot, poolIdx) => {
+        const slotIdx = centerInt + (poolIdx - halfPool)
+        const playerIdx = ((slotIdx % n) + n) % n
+        bindOrderCard(slot, playerIdx)
+
+        const rel = slotIdx - trackPos
+        const absD = Math.abs(rel)
+        const dx = rel * stride
+        const dy = Math.min(absD * absD * 7, 42)
+        const scale = winnerMode
+            ? (absD < 0.05 ? 1.18 : Math.max(0.7, 0.96 - absD * 0.14))
+            : Math.max(0.68, 1.12 - absD * 0.16)
+        let opacity = winnerMode
+            ? (absD < 0.05 ? 1 : Math.max(0.2, 0.56 - absD * 0.16))
+            : Math.max(0.14, 1 - absD * 0.24)
+
+        const isOriginalLineup = slotIdx >= 0 && slotIdx < n
+        if (!isOriginalLineup) {
+            opacity *= cloneFade
+        }
+
+        const isWinnerSlot = winnerMode && absD < 0.05
+        slot.el.classList.toggle('is-winner-card', isWinnerSlot)
+        slot.el.style.visibility = opacity > 0.01 ? 'visible' : 'hidden'
+        slot.el.style.opacity = opacity.toFixed(3)
+        slot.el.style.zIndex = String(Math.max(1, Math.round(100 - absD * 20)))
+        slot.el.style.transform = `translate3d(${dx.toFixed(2)}px, calc(-50% + ${dy.toFixed(2)}px), 0) scale(${scale.toFixed(4)})`
+    })
+}
+
+function resetOrderPoolBindings() {
+    orderPool.forEach(slot => {
+        slot.lastPlayerIdx = -1
+        slot.el.classList.remove('is-winner-card')
+    })
+}
+
+function prepareOrderPage(players) {
+    stopOrderAnimation()
+    activePlayers = players.map((p, i) => ({
+        name: p.name.trim() || `Player ${i + 1}`,
+        color: p.color
+    }))
+    remainingOrderPlayers = [...activePlayers]
+    turnOrderList = []
+    firstPlayerIdx = 0
+    orderLastTickIdx = null
+    orderWinnerIdx = 0
+    orderPendingSpin = null
+    resetOrderPoolBindings()
+    renderOrderResults()
+    setOrderPhaseClass('idle')
+    if (orderPointer) {
+        orderPointer.style.setProperty('--order-pointer-color', '#e09132')
+    }
+    if (orderHint) {
+        orderHint.innerText = 'Click anywhere to spin'
+    }
+    renderOrderIdleFrame()
+}
+
+/* ===========================
+   Wheel Audio (Web Audio API)
+   =========================== */
+let orderAudioCtx = null
+let orderNoiseBuffer = null
+let lastOrderTickAudioMs = 0
+
+function unlockOrderAudio() {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext
+    if (!AudioCtx) return null
+    try {
+        if (!orderAudioCtx) {
+            orderAudioCtx = new AudioCtx()
+            const sampleCount = Math.floor(orderAudioCtx.sampleRate * 0.04)
+            orderNoiseBuffer = orderAudioCtx.createBuffer(1, sampleCount, orderAudioCtx.sampleRate)
+            const data = orderNoiseBuffer.getChannelData(0)
+            for (let i = 0; i < sampleCount; i++) {
+                data[i] = (Math.random() * 2 - 1) * (1 - i / sampleCount)
+            }
+        }
+        if (orderAudioCtx.state === 'suspended') {
+            orderAudioCtx.resume().catch(() => {})
+        }
+        return orderAudioCtx
+    } catch {
+        return null
+    }
+}
+
+function playWheelTickSound(progress = 0) {
+    const nowMs = performance.now()
+    if (nowMs - lastOrderTickAudioMs < 24) return
+    lastOrderTickAudioMs = nowMs
+
+    const ctx = unlockOrderAudio()
+    if (!ctx || ctx.state !== 'running') return
+
+    try {
+        const t = ctx.currentTime
+        // Brighter higher tick at high speed, deeper wooden clack as the wheel slows down
+        const startFreq = 920 - progress * 260 + (Math.random() * 40 - 20)
+        const endFreq = 260 - progress * 65
+        const volume = 0.19 + progress * 0.09
+
+        // Wooden peg body impulse
+        const osc = ctx.createOscillator()
+        const oscGain = ctx.createGain()
+        osc.type = 'triangle'
+        osc.frequency.setValueAtTime(startFreq, t)
+        osc.frequency.exponentialRampToValueAtTime(endFreq, t + 0.036)
+        oscGain.gain.setValueAtTime(0.001, t)
+        oscGain.gain.linearRampToValueAtTime(volume, t + 0.002)
+        oscGain.gain.exponentialRampToValueAtTime(0.001, t + 0.048)
+        osc.connect(oscGain)
+        oscGain.connect(ctx.destination)
+        osc.start(t)
+        osc.stop(t + 0.052)
+
+        // Crisp pointer flap click
+        if (orderNoiseBuffer) {
+            const noise = ctx.createBufferSource()
+            noise.buffer = orderNoiseBuffer
+            const filter = ctx.createBiquadFilter()
+            filter.type = 'bandpass'
+            filter.frequency.setValueAtTime(2200 - progress * 550, t)
+            filter.Q.setValueAtTime(2.6, t)
+            const noiseGain = ctx.createGain()
+            noiseGain.gain.setValueAtTime(0.001, t)
+            noiseGain.gain.linearRampToValueAtTime(volume * 0.55, t + 0.0015)
+            noiseGain.gain.exponentialRampToValueAtTime(0.001, t + 0.022)
+            noise.connect(filter)
+            filter.connect(noiseGain)
+            noiseGain.connect(ctx.destination)
+            noise.start(t)
+            noise.stop(t + 0.025)
+        }
+    } catch {}
+}
+
+function playWheelWinSound() {
+    const ctx = unlockOrderAudio()
+    if (!ctx || ctx.state !== 'running') return
+
+    try {
+        const t = ctx.currentTime
+        const notes = [
+            { freq: 523.25, delay: 0.02, dur: 0.34, vol: 0.16 }, // C5
+            { freq: 659.25, delay: 0.11, dur: 0.38, vol: 0.16 }, // E5
+            { freq: 783.99, delay: 0.20, dur: 0.58, vol: 0.20 }  // G5
+        ]
+        notes.forEach(({ freq, delay, dur, vol }) => {
+            const start = t + delay
+            const osc = ctx.createOscillator()
+            const gain = ctx.createGain()
+            osc.type = 'triangle'
+            osc.frequency.setValueAtTime(freq, start)
+            gain.gain.setValueAtTime(0.001, start)
+            gain.gain.linearRampToValueAtTime(vol, start + 0.01)
+            gain.gain.exponentialRampToValueAtTime(0.001, start + dur)
+            osc.connect(gain)
+            gain.connect(ctx.destination)
+            osc.start(start)
+            osc.stop(start + dur + 0.02)
+        })
+    } catch {}
+}
+
+function finalizeOrderRound(winnerIdx) {
+    orderPendingSpin = null
+    const picked = remainingOrderPlayers[winnerIdx]
+    const rank = turnOrderList.length + 1
+    turnOrderList.push(picked)
+    setOrderPointerColor(winnerIdx)
+    playWheelWinSound()
+
+    const unpicked = remainingOrderPlayers.filter((_, i) => i !== winnerIdx)
+    if (unpicked.length === 1) {
+        // Last remaining player automatically takes the final rank
+        const lastPlayer = unpicked[0]
+        turnOrderList.push(lastPlayer)
+        activePlayers = [...turnOrderList]
+        firstPlayerIdx = 0
+        setOrderPhaseClass('winner')
+        renderOrderResults()
+        if (orderHint) {
+            orderHint.innerText = turnOrderList.length === 2
+                ? `${picked.name} goes first — Click anywhere to start`
+                : `Turn order complete — Click anywhere to start`
+        }
+        orderFinalLineupTimer = setTimeout(() => {
+            orderFinalLineupTimer = null
+            if (orderPhase === 'winner') {
+                renderOrderFinalLineup()
+            }
+        }, 900)
+    } else {
+        // More than 1 player remains: pause so user can click to spin for next rank
+        setOrderPhaseClass('round-winner')
+        renderOrderResults()
+        if (orderHint) {
+            const nextRank = formatOrdinal(rank + 1)
+            orderHint.innerText = `${picked.name} is ${formatOrdinal(rank)} — Click anywhere to spin for ${nextRank}`
+        }
+    }
+}
+
+function startNextOrderSpin() {
+    if (orderPhase !== 'round-winner') return
+    remainingOrderPlayers = remainingOrderPlayers.filter((_, i) => i !== orderWinnerIdx)
+    resetOrderPoolBindings()
+    beginOrderSpin()
+}
+
+function beginOrderSpin() {
+    if ((orderPhase !== 'idle' && orderPhase !== 'round-winner') || remainingOrderPlayers.length < 2) return
+    stopOrderAnimation()
+    unlockOrderAudio()
+
+    const n = remainingOrderPlayers.length
+    const winnerIdx = Math.floor(Math.random() * n)
+    orderWinnerIdx = winnerIdx
+
+    const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    if (prefersReduced) {
+        // Shuffle remaining players cleanly for instant final order
+        const pool = [...remainingOrderPlayers]
+        for (let i = pool.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1))
+            ;[pool[i], pool[j]] = [pool[j], pool[i]]
+        }
+        turnOrderList = [...turnOrderList, ...pool]
+        activePlayers = [...turnOrderList]
+        firstPlayerIdx = 0
+        orderCurrentTrackPos = winnerIdx
+        setOrderPointerColor(winnerIdx)
+        setOrderPhaseClass('winner')
+        renderOrderResults()
+        renderOrderFinalLineup()
+        if (orderHint) {
+            orderHint.innerText = turnOrderList.length === 2
+                ? `${turnOrderList[0].name} goes first — Click anywhere to start`
+                : `Turn order complete — Click anywhere to start`
+        }
+        return
+    }
+
+    const { idleStride, spinStride } = getOrderStrides()
+    const idleCenterPos = (n - 1) / 2
+    const centerDuration = 420
+    const pauseDuration = 90
+    const spinDuration = 3200
+    const fullLoops = Math.max(7, Math.ceil(28 / n))
+    const baseTarget = fullLoops * n + winnerIdx
+
+    // Dramatic ending: lingering momentum may barely reach the next player,
+    // then either roll back to the previous player or tip over to the next one
+    const finishRoll = Math.random()
+    let finishType = 'clean'
+    let mainEndPos = baseTarget
+    let hangDuration = 0
+    let settleDuration = 0
+
+    if (finishRoll < 0.55) {
+        finishType = 'rollback'
+        mainEndPos = baseTarget + (0.54 + Math.random() * 0.09)
+        hangDuration = 260
+        settleDuration = 540
+    } else if (finishRoll < 0.85) {
+        finishType = 'tipover'
+        mainEndPos = baseTarget - (0.51 + Math.random() * 0.06)
+        hangDuration = 260
+        settleDuration = 520
+    }
+
+    setOrderPhaseClass('centering')
+    setOrderPointerColor(0)
+
+    const startTime = performance.now()
+    orderLastTickIdx = 0
+    orderPendingSpin = { winnerIdx, baseTarget, spinStride, startedAt: startTime }
+
+    function frame(now) {
+        const elapsed = now - startTime
+
+        if (elapsed < centerDuration) {
+            const p = easeInOutCubic(elapsed / centerDuration)
+            const pos = idleCenterPos + (0 - idleCenterPos) * p
+            const stride = idleStride + (spinStride - idleStride) * p
+            const cloneFade = Math.max(0, (p - 0.15) / 0.85)
+            orderCurrentTrackPos = pos
+            renderOrderWheelAt(pos, { cloneFade, strideOverride: stride })
+            orderRafId = requestAnimationFrame(frame)
+            return
+        }
+
+        if (elapsed < centerDuration + pauseDuration) {
+            orderCurrentTrackPos = 0
+            renderOrderWheelAt(0, { cloneFade: 1, strideOverride: spinStride })
+            orderRafId = requestAnimationFrame(frame)
+            return
+        }
+
+        if (orderPhase !== 'spinning') {
+            setOrderPhaseClass('spinning')
+        }
+
+        const spinElapsed = elapsed - (centerDuration + pauseDuration)
+        let pos = baseTarget
+        let isDone = false
+        let audioProgress = 1
+
+        if (spinElapsed < spinDuration) {
+            const t = spinElapsed / spinDuration
+            pos = mainEndPos * sampleSpinEase(t)
+            audioProgress = t
+        } else if (finishType !== 'clean' && spinElapsed < spinDuration + hangDuration) {
+            // Breathless pause right at the peg between two players
+            pos = mainEndPos
+        } else if (finishType !== 'clean' && spinElapsed < spinDuration + hangDuration + settleDuration) {
+            const s = (spinElapsed - spinDuration - hangDuration) / settleDuration
+            const easedSettle = easeInOutCubic(s)
+            // Soft damped wobble as the wheel settles into the winning groove
+            const wobble = Math.sin(s * Math.PI) * (finishType === 'rollback' ? -0.02 : 0.02)
+            pos = mainEndPos + (baseTarget - mainEndPos) * easedSettle + wobble
+            audioProgress = 0.96
+        } else {
+            pos = baseTarget
+            isDone = true
+        }
+
+        orderCurrentTrackPos = pos
+
+        const rounded = Math.round(pos)
+        if (rounded !== orderLastTickIdx) {
+            const isReverse = rounded < orderLastTickIdx
+            orderLastTickIdx = rounded
+            const underPointerIdx = ((rounded % n) + n) % n
+            setOrderPointerColor(underPointerIdx)
+            triggerOrderPointerTick(isReverse)
+            playWheelTickSound(audioProgress)
+        }
+
+        if (!isDone) {
+            renderOrderWheelAt(pos, { cloneFade: 1, strideOverride: spinStride })
+            orderRafId = requestAnimationFrame(frame)
+            return
+        }
+
+        orderRafId = null
+        orderCurrentTrackPos = baseTarget
+        renderOrderWheelAt(baseTarget, { cloneFade: 1, strideOverride: spinStride, winnerMode: true })
+        finalizeOrderRound(winnerIdx)
+    }
+
+    orderRafId = requestAnimationFrame(frame)
+}
+
+function skipOrderAnimation() {
+    if ((orderPhase !== 'centering' && orderPhase !== 'spinning') || !orderPendingSpin) return
+    if (performance.now() - orderPendingSpin.startedAt < 180) return
+    const { winnerIdx, baseTarget, spinStride } = orderPendingSpin
+    stopOrderAnimation()
+    orderPendingSpin = null
+    orderCurrentTrackPos = baseTarget
+    renderOrderWheelAt(baseTarget, { cloneFade: 1, strideOverride: spinStride, winnerMode: true })
+    finalizeOrderRound(winnerIdx)
+}
+
+function handleOrderAdvanceAction() {
+    if (orderPhase === 'idle') {
+        beginOrderSpin()
+    } else if (orderPhase === 'centering' || orderPhase === 'spinning') {
+        skipOrderAnimation()
+    } else if (orderPhase === 'round-winner') {
+        startNextOrderSpin()
+    } else if (orderPhase === 'winner') {
+        enterGameFromOrder()
+    }
+}
+
+if (orderPage) {
+    orderPage.addEventListener('click', handleOrderAdvanceAction)
+}
+
+document.addEventListener('keydown', (e) => {
+    if (!document.body.classList.contains('is-order')) return
+    if (e.key !== 'Enter' && e.key !== ' ') return
+    e.preventDefault()
+    handleOrderAdvanceAction()
+})
+
+/* ===========================
+   Turn System & Pointer
+   =========================== */
+function positionTurnPointer(options = {}) {
+    const { immediate = false } = options
+    if (!turnPointer || !scoreContainer || activePlayers.length === 0) return
+    const activeCard = player[currentTurnIdx]
+    if (!activeCard || activeCard.style.display === 'none' || activeCard.offsetWidth === 0) return
+
+    const centerX = activeCard.offsetLeft + (activeCard.offsetWidth / 2)
+    const accent = COLOR_META[activePlayers[currentTurnIdx].color]?.hex || '#e09132'
+    turnPointer.style.setProperty('--pointer-accent', accent)
+
+    if (immediate) {
+        turnPointer.classList.add('is-immediate')
+        turnPointer.style.transform = `translate3d(${centerX.toFixed(1)}px, 0, 0) translateX(-50%)`
+        void turnPointer.offsetWidth
+        turnPointer.classList.remove('is-immediate')
+    } else {
+        turnPointer.style.transform = `translate3d(${centerX.toFixed(1)}px, 0, 0) translateX(-50%)`
+    }
+    turnPointer.classList.add('is-visible')
+}
+
+function setTurn(idx, options = {}) {
+    if (activePlayers.length === 0) return
+    currentTurnIdx = ((idx % activePlayers.length) + activePlayers.length) % activePlayers.length
+
+    player.forEach((pEl, i) => {
+        const isCurrent = i === currentTurnIdx && i < activePlayers.length
+        pEl.classList.toggle('is-turn', isCurrent)
+        if (isCurrent) {
+            pEl.setAttribute('aria-current', 'true')
+        } else {
+            pEl.removeAttribute('aria-current')
+        }
+    })
+
+    if (roundDisplay) {
+        roundDisplay.innerText = `Round ${roundNumber}`
+    }
+    positionTurnPointer(options)
+}
+
+function advanceTurn() {
+    if (activePlayers.length === 0) return
+    const nextIdx = (currentTurnIdx + 1) % activePlayers.length
+    if (nextIdx === firstPlayerIdx) {
+        roundNumber += 1
+    }
+    setTurn(nextIdx)
+}
+
+if (nextTurnBtn) {
+    nextTurnBtn.addEventListener('click', advanceTurn)
+}
+
+if (window.ResizeObserver && scoreContainer) {
+    const turnResizeObserver = new ResizeObserver(() => {
+        if (document.body.classList.contains('is-game') && hasStartedGame) {
+            positionTurnPointer({ immediate: true })
+        }
+    })
+    turnResizeObserver.observe(scoreContainer)
+}
+
+window.addEventListener('resize', () => {
+    if (document.body.classList.contains('is-order')) {
+        renderOrderIdleFrame()
+    }
+    if (document.body.classList.contains('is-game') && hasStartedGame) {
+        positionTurnPointer({ immediate: true })
+    }
+})
+
+function enterGameFromOrder() {
+    stopOrderAnimation()
+    player.forEach(p => {
+        p.style.display = 'none'
+        p.classList.remove('is-turn')
+        p.removeAttribute('data-color')
+        p.removeAttribute('aria-current')
+    })
+    activePlayers.forEach((p, i) => {
+        player[i].style.display = 'flex'
+        player[i].dataset.color = p.color
+        const nameEl = player[i].querySelector('.text')
+        nameEl.innerText = p.name
+    })
+
+    roundNumber = 1
+    hasStartedGame = true
+    navigateTo('/game')
+    requestAnimationFrame(() => {
+        setTurn(firstPlayerIdx, { immediate: true })
+    })
+    timer()
+}
+
 function start() {
     if (playersData[currentSetupIdx].color) {
         commitCurrentPlayer()
@@ -791,61 +1662,65 @@ function start() {
         return
     }
 
-    const activePlayers = playersData.filter(p => p.color !== '')
-    if (activePlayers.length < 2) {
+    const readyPlayers = playersData.filter(p => p.color !== '')
+    if (readyPlayers.length < 2) {
         setupError.innerText = 'Please add at least 2 players to start.'
         return
     }
 
-    player.forEach(p => {
-        p.style.display = 'none'
-        p.removeAttribute('data-color')
-    })
-    activePlayers.forEach((p, i) => {
-        const displayName = p.name.trim() || `Player ${i + 1}`
-        player[i].style.display = 'flex'
-        player[i].dataset.color = p.color
-        const nameEl = player[i].querySelector('.text')
-        nameEl.innerText = displayName
-    })
-    hasStartedGame = true
+    hasSetupPlayers = true
     setupError.innerText = ''
-    navigateTo('/game')
-    timer()
+    prepareOrderPage(readyPlayers)
+    navigateTo('/order')
+}
+
+function applyScoreDelta(targetClass, delta) {
+    let updatedScoreEl = null
+    if (targetClass === 'score-player1') {
+        scorePlayer1 += delta
+        updatedScoreEl = score1
+    } else if (targetClass === 'score-player2') {
+        scorePlayer2 += delta
+        updatedScoreEl = score2
+    } else if (targetClass === 'score-player3') {
+        scorePlayer3 += delta
+        updatedScoreEl = score3
+    } else if (targetClass === 'score-player4') {
+        scorePlayer4 += delta
+        updatedScoreEl = score4
+    } else {
+        return
+    }
+
+    score1.innerText = scorePlayer1
+    score2.innerText = scorePlayer2
+    score3.innerText = scorePlayer3
+    score4.innerText = scorePlayer4
+    replayAnimation(updatedScoreEl, 'is-value-bump')
 }
 
 function addScore(el) {
-    const targetInput = el.target ? el.target : el;
+    const isKeyEvent = Boolean(el && el.target)
+    const targetInput = isKeyEvent ? el.target : el;
 
-    if (el.target && el.key !== 'Enter') return;
+    if (isKeyEvent && el.key !== 'Enter') return;
+    if (isKeyEvent) el.preventDefault()
 
     const raw = targetInput.value.trim()
-    if (raw === '' || isNaN(raw)) return;
+    if (!/^-?\d+$/.test(raw)) {
+        targetInput.blur()
+        return;
+    }
 
-    let updatedScoreEl = null
-    if (targetInput.classList.contains('score-player1')) {
-        scorePlayer1 += Number(raw);
-        updatedScoreEl = score1
-    } 
-    else if (targetInput.classList.contains('score-player2')) {
-        scorePlayer2 += Number(raw);
-        updatedScoreEl = score2
-    }
-    else if (targetInput.classList.contains('score-player3')) {
-        scorePlayer3 += Number(raw);
-        updatedScoreEl = score3
-    }
-    else {
-        scorePlayer4 += Number(raw);
-        updatedScoreEl = score4
-    }
+    let targetClass = ''
+    if (targetInput.classList.contains('score-player1')) targetClass = 'score-player1'
+    else if (targetInput.classList.contains('score-player2')) targetClass = 'score-player2'
+    else if (targetInput.classList.contains('score-player3')) targetClass = 'score-player3'
+    else targetClass = 'score-player4'
 
     targetInput.value = '';
-    score1.innerText = scorePlayer1;
-    score2.innerText = scorePlayer2;
-    score3.innerText = scorePlayer3;
-    score4.innerText = scorePlayer4;
-    replayAnimation(updatedScoreEl, 'is-value-bump')
+    targetInput.blur();
+    applyScoreDelta(targetClass, Number(raw))
 }
 
 let activeRollTimers = []

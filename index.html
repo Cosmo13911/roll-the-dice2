@@ -8,7 +8,7 @@
     <link rel="icon" type="image/svg+xml" href="https://cf.geekdo-images.com/elmZegVZ6gp4_5izUgxGQQ__itemrep/img/vApiI-gvXtwafEriPc4jDVJ1ajA=/fit-in/246x300/filters:strip_icc()/pic1632539.jpg"/>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Roboto:ital,wght@0,100..900;1,100..900&display=swap"
+    <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Noto+Sans+Thai:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Roboto:ital,wght@0,100..900;1,100..900&display=swap"
         rel="stylesheet">
     <link rel="stylesheet" href="style.css">
     <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/3.5.0/model-viewer.min.js"></script>
@@ -16,61 +16,303 @@
 
 <body class="is-hero">
     <section class="hero" aria-label="Welcome to Stone Age">
-        <div class="hero-bg" aria-hidden="true"></div>
-        <div class="hero-scrim" aria-hidden="true"></div>
+        <div class="hero-fold" id="hero-top">
+            <div class="hero-bg" aria-hidden="true"></div>
+            <div class="hero-scrim" aria-hidden="true"></div>
 
-        <header class="hero-header">
-            <a class="hero-brand" href="#/home">
-                <svg class="hero-mark" width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                    <rect x="3" y="3" width="18" height="18" rx="4" stroke="currentColor" stroke-width="1.8"/>
-                    <circle cx="8.5" cy="8.5" r="1.4" fill="currentColor"/>
-                    <circle cx="15.5" cy="8.5" r="1.4" fill="currentColor"/>
-                    <circle cx="12" cy="12" r="1.4" fill="currentColor"/>
-                    <circle cx="8.5" cy="15.5" r="1.4" fill="currentColor"/>
-                    <circle cx="15.5" cy="15.5" r="1.4" fill="currentColor"/>
-                </svg>
-                <span>Stone Age</span>
-            </a>
-            <span class="hero-meta">2–4 Players · Tabletop Companion</span>
-        </header>
-
-        <main class="hero-content">
-            <h1 class="hero-title">Stone Age</h1>
-            <p class="hero-desc">
-                Roll up to seven dice, calculate every resource instantly, and keep score around the table without slowing the game down.
-            </p>
-            <div class="hero-actions">
-                <a class="hero-cta" id="hero-start-btn" href="#/start">
-                    <span>Start Game</span>
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                        <path d="M5 12h14m0 0-6-6m6 6-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+            <header class="hero-header">
+                <a class="hero-brand" href="#/home">
+                    <svg class="hero-mark" width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                        <rect x="3" y="3" width="18" height="18" rx="4" stroke="currentColor" stroke-width="1.8"/>
+                        <circle cx="8.5" cy="8.5" r="1.4" fill="currentColor"/>
+                        <circle cx="15.5" cy="8.5" r="1.4" fill="currentColor"/>
+                        <circle cx="12" cy="12" r="1.4" fill="currentColor"/>
+                        <circle cx="8.5" cy="15.5" r="1.4" fill="currentColor"/>
+                        <circle cx="15.5" cy="15.5" r="1.4" fill="currentColor"/>
                     </svg>
+                    <span>Stone Age</span>
                 </a>
-            </div>
-        </main>
+                <span class="hero-meta">2–4 Players · Tabletop Companion</span>
+            </header>
 
-        <footer class="hero-resources" aria-label="Resource divisors">
-            <div class="hero-resource">
-                <img src="picture/food.png" alt="Food">
-                <span>Food <strong>÷2</strong></span>
+            <main class="hero-content">
+                <h1 class="hero-title">Stone Age</h1>
+                <p class="hero-desc">
+                    Roll up to seven dice, calculate every resource instantly, and keep score around the table without slowing the game down.
+                </p>
+                <div class="hero-actions">
+                    <a class="hero-cta" id="hero-start-btn" href="#/start">
+                        <span>Start Game</span>
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                            <path d="M5 12h14m0 0-6-6m6 6-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                        </svg>
+                    </a>
+                    <button type="button" class="hero-guide-btn" id="hero-guide-btn">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                            <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+                            <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2Z" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+                            <path d="M9 7h7M9 11h5" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>
+                        </svg>
+                        <span>คู่มือวิธีเล่น</span>
+                    </button>
+                </div>
+            </main>
+
+            <footer class="hero-resources" aria-label="Resource divisors">
+                <div class="hero-resource">
+                    <img src="picture/food.png" alt="Food">
+                    <span>Food <strong>÷2</strong></span>
+                </div>
+                <div class="hero-resource">
+                    <img src="picture/wood.png" alt="Wood">
+                    <span>Wood <strong>÷3</strong></span>
+                </div>
+                <div class="hero-resource">
+                    <img src="picture/clay.png" alt="Clay">
+                    <span>Clay <strong>÷4</strong></span>
+                </div>
+                <div class="hero-resource">
+                    <img src="picture/stone.png" alt="Stone">
+                    <span>Stone <strong>÷5</strong></span>
+                </div>
+                <div class="hero-resource">
+                    <img src="picture/gold.png" alt="Gold">
+                    <span>Gold <strong>÷6</strong></span>
+                </div>
+            </footer>
+        </div>
+
+        <article class="guide-section" id="how-to-play" aria-label="คู่มือวิธีเล่น Stone Age">
+            <div class="guide-inner">
+                <header class="guide-header">
+                    <p class="guide-eyebrow">คู่มือการเล่น · Official Rules</p>
+                    <h2 class="guide-title">วิธีเล่น Stone Age</h2>
+                    <p class="guide-subtitle">
+                        สรุปกติกาฉบับอ่านง่าย ครบทุกขั้นตอนตั้งแต่เตรียมกระดาน ลำดับรอบ การทอยเต๋า คำนวณทรัพยากร การเลี้ยงคน ไปจนถึงการนับคะแนนจบเกม
+                    </p>
+                </header>
+
+                <nav class="guide-nav" aria-label="หัวข้อคู่มือ">
+                    <a class="guide-nav-link is-active" href="#guide-overview">ภาพรวม</a>
+                    <a class="guide-nav-link" href="#guide-setup">เตรียมเกม</a>
+                    <a class="guide-nav-link" href="#guide-phases">3 เฟสต่อรอบ</a>
+                    <a class="guide-nav-link" href="#guide-dice">ทอย & หารแต้ม</a>
+                    <a class="guide-nav-link" href="#guide-village">หมู่บ้าน & การ์ด</a>
+                    <a class="guide-nav-link" href="#guide-feeding">เลี้ยงคน</a>
+                    <a class="guide-nav-link" href="#guide-scoring">จบเกม & คะแนน</a>
+                </nav>
+
+                <div class="guide-body">
+                    <section class="guide-block" id="guide-overview">
+                        <h3 class="guide-block-title">ภาพรวมเกม</h3>
+                        <p class="guide-text">
+                            <strong>Stone Age</strong> เป็นเกมแนวจัดวางคนงาน (<em>Worker Placement</em>) ผสมการทอยเต๋า ผู้เล่นจะรับบทหัวหน้าเผ่าในยุคหิน ส่งคนงานออกไปเก็บทรัพยากร ล่าสัตว์ พัฒนาเครื่องมือ ขยายเผ่า สร้างอาคาร และสะสมการ์ดอารยธรรม เพื่อทำ<strong>คะแนนชัยชนะ (VP) สูงสุด</strong>เมื่อจบเกม
+                        </p>
+                        <div class="guide-facts">
+                            <div class="guide-fact">
+                                <span class="guide-fact-label">จำนวนผู้เล่น</span>
+                                <strong class="guide-fact-value">2–4 คน</strong>
+                            </div>
+                            <div class="guide-fact">
+                                <span class="guide-fact-label">เวลาเล่นโดยประมาณ</span>
+                                <strong class="guide-fact-value">60–90 นาที</strong>
+                            </div>
+                            <div class="guide-fact">
+                                <span class="guide-fact-label">คนงานเริ่มต้น</span>
+                                <strong class="guide-fact-value">5 ตัว / คน</strong>
+                            </div>
+                            <div class="guide-fact">
+                                <span class="guide-fact-label">อาหารเริ่มต้น</span>
+                                <strong class="guide-fact-value">12 หน่วย / คน</strong>
+                            </div>
+                        </div>
+                    </section>
+
+                    <section class="guide-block" id="guide-setup">
+                        <h3 class="guide-block-title">การเตรียมเกม (Setup)</h3>
+                        <ol class="guide-steps">
+                            <li>วางกระดานหลักไว้กลางโต๊ะ พร้อม<strong>ลูกเต๋า 7 ลูก</strong>และถ้วยหนังไว้ใกล้มือ</li>
+                            <li>จัดวางทรัพยากรตามช่องบนกระดาน: <strong>ไม้ 28 ชิ้น</strong> (ป่า) · <strong>ดิน 18 ชิ้น</strong> (บ่อดิน) · <strong>หิน 12 ชิ้น</strong> (เหมืองหิน) · <strong>ทอง 10 ชิ้น</strong> (แม่น้ำ)</li>
+                            <li>วางโทเค็น<strong>อาหาร</strong>เรียงตามค่าที่ลานล่าสัตว์ (Hunting Grounds) และวางไทล์<strong>เครื่องมือ (Tools)</strong> หน้า 1/2 และ 3/4 ในช่องหมู่บ้าน</li>
+                            <li>สับ<strong>ไทล์อาคาร (Buildings)</strong> ซ้อนกองละ <strong>7 ใบ</strong> โดยวางจำนวนกองเท่ากับจำนวนผู้เล่น (2 คน = 2 กอง, 3 คน = 3 กอง, 4 คน = 4 กอง) เปิดหงายใบบนสุดแต่ละกอง กองที่เหลือเก็บลงกล่องโดยไม่เปิดดู</li>
+                            <li>สับ<strong>การ์ดอารยธรรม (Civilization Cards)</strong> วางเป็นกองจั่ว แล้วหงาย <strong>4 ใบ</strong> บนช่องวางการ์ด (ใช้ครบ 4 ช่องเสมอไม่ว่าจะเล่นกี่คน)</li>
+                            <li>ผู้เล่นแต่ละคนเลือกสีและรับ: กระดานผู้เล่น 1 แผ่น, <strong>คนงาน 5 ตัว</strong> (อีก 5 ตัววางเป็นกองสำรอง), อาหารมูลค่ารวม <strong>12</strong>, หมากเกษตรกรรมวางที่ช่อง <strong>0</strong> และหมากคะแนนวางที่ช่อง <strong>0</strong></li>
+                            <li>สุ่มผู้เล่นคนแรก (กดปุ่ม <strong>Start Game</strong> เพื่อใช้ระบบสุ่มลำดับผู้เล่นในเว็บนี้ได้ทันที)</li>
+                        </ol>
+                    </section>
+
+                    <section class="guide-block" id="guide-phases">
+                        <h3 class="guide-block-title">ลำดับการเล่นในแต่ละรอบ (3 เฟส)</h3>
+                        <div class="guide-phase-grid">
+                            <div class="guide-phase-card">
+                                <span class="guide-phase-num">Phase 1</span>
+                                <h4>วางคนงาน (Place Workers)</h4>
+                                <p>เริ่มจากผู้เล่นคนแรก วนตามเข็มนาฬิกา เลือกวางคนงาน <strong>1 ตัวขึ้นไป</strong> ลงใน <strong>1 พื้นที่</strong> ต่อเทิร์น ต้องวางให้ครบในครั้งเดียวและห้ามกลับไปเพิ่มคนงานในช่องที่ตัวเองวางไปแล้วในรอบเดียวกัน</p>
+                            </div>
+                            <div class="guide-phase-card">
+                                <span class="guide-phase-num">Phase 2</span>
+                                <h4>ดำเนินการ (Execute Actions)</h4>
+                                <p>เมื่อทุกคนวางคนงานจนหมด ให้ผู้เล่นแต่ละคนทำแอคชันทั้งหมดของตนเอง (ทอยเต๋าเก็บของ/อาหาร ใช้ช่องหมู่บ้าน ซื้ออาคาร และซื้อการ์ด) เสร็จแล้วนำคนงานกลับกระดานผู้เล่น</p>
+                            </div>
+                            <div class="guide-phase-card">
+                                <span class="guide-phase-num">Phase 3</span>
+                                <h4>เลี้ยงคนในเผ่า (Feed the Tribe)</h4>
+                                <p>จ่ายอาหาร <strong>1 หน่วยต่อคนงาน 1 ตัว</strong> (หักลบตามระดับเกษตรกรรม) เมื่อทุกคนเลี้ยงคนครบ ให้ส่งต่อสัญลักษณ์ผู้เล่นคนแรกตามเข็มนาฬิกาแล้วเริ่มรอบใหม่</p>
+                            </div>
+                        </div>
+
+                        <div class="guide-callout">
+                            <span class="guide-callout-title">ข้อจำกัดพิเศษเมื่อเล่น 2–3 คน</span>
+                            <ul>
+                                <li><strong>ช่องหมู่บ้าน</strong> (ช่างทำเครื่องมือ / กระท่อม / ไร่นา): เล่น 2 หรือ 3 คน ใช้ได้เพียง <strong>2 ใน 3 ช่อง</strong> ต่อรอบ เมื่อมีคนวางครบ 2 ช่องแล้ว ช่องที่ 3 จะถูกปิดในรอบนั้น</li>
+                                <li><strong>แหล่งทรัพยากร</strong> (ป่า / บ่อดิน / เหมืองหิน / แม่น้ำ): เล่น 2 คน เข้าได้สูงสุด <strong>1 ผู้เล่น/แหล่ง</strong> · เล่น 3 คน เข้าได้สูงสุด <strong>2 ผู้เล่น/แหล่ง</strong> (รวมคนงานไม่เกิน 7 ตัวต่อแหล่ง)</li>
+                                <li><strong>ลานล่าสัตว์ (อาหาร)</strong>: ไม่จำกัดจำนวนผู้เล่นและไม่จำกัดจำนวนคนงาน</li>
+                            </ul>
+                        </div>
+                    </section>
+
+                    <section class="guide-block" id="guide-dice">
+                        <h3 class="guide-block-title">การทอยเต๋า &amp; คำนวณทรัพยากร</h3>
+                        <p class="guide-text">
+                            สำหรับพื้นที่หาอาหารและทรัพยากร ให้ทอยลูกเต๋า<strong>เท่ากับจำนวนคนงาน</strong>ที่วางไว้ในช่องนั้น สามารถใช้<strong>เครื่องมือ (Tools)</strong> เพื่อบวกแต้มเพิ่มได้ (เครื่องมือแต่ละช่องใช้ได้รอบละ 1 ครั้งแล้วพลิกคว่ำ จะแยกใช้หรือรวมใช้ในการทอยครั้งเดียวก็ได้) แล้วนำผลรวมหารด้วยตัวหารประจำพื้นที่โดย<strong>ปัดเศษลงเสมอ</strong>
+                        </p>
+                        <div class="guide-formula">
+                            จำนวนที่ได้ = ⌊ (ผลรวมลูกเต๋า + แต้มเครื่องมือ) ÷ ตัวหาร ⌋
+                        </div>
+                        <div class="guide-divisor-grid">
+                            <div class="guide-divisor-card">
+                                <img src="picture/food.png" alt="Food">
+                                <strong>อาหาร (Food)</strong>
+                                <span class="guide-divisor-place">ลานล่าสัตว์</span>
+                                <span class="guide-divisor-num">÷2</span>
+                            </div>
+                            <div class="guide-divisor-card">
+                                <img src="picture/wood.png" alt="Wood">
+                                <strong>ไม้ (Wood)</strong>
+                                <span class="guide-divisor-place">ป่า</span>
+                                <span class="guide-divisor-num">÷3</span>
+                            </div>
+                            <div class="guide-divisor-card">
+                                <img src="picture/clay.png" alt="Clay">
+                                <strong>ดิน (Clay)</strong>
+                                <span class="guide-divisor-place">บ่อดิน</span>
+                                <span class="guide-divisor-num">÷4</span>
+                            </div>
+                            <div class="guide-divisor-card">
+                                <img src="picture/stone.png" alt="Stone">
+                                <strong>หิน (Stone)</strong>
+                                <span class="guide-divisor-place">เหมืองหิน</span>
+                                <span class="guide-divisor-num">÷5</span>
+                            </div>
+                            <div class="guide-divisor-card">
+                                <img src="picture/gold.png" alt="Gold">
+                                <strong>ทอง (Gold)</strong>
+                                <span class="guide-divisor-place">แม่น้ำ</span>
+                                <span class="guide-divisor-num">÷6</span>
+                            </div>
+                        </div>
+                        <p class="guide-example">
+                            <strong>ตัวอย่าง:</strong> วางคนงาน 3 ตัวที่เหมืองหิน (÷5) ทอยได้ 4 + 4 + 5 = 13 แล้วใช้เครื่องมือ +2 เป็น 15 → 15 ÷ 5 = <strong>ได้หิน 3 ชิ้น</strong>
+                        </p>
+                    </section>
+
+                    <section class="guide-block" id="guide-village">
+                        <h3 class="guide-block-title">พื้นที่หมู่บ้าน, อาคาร และการ์ดอารยธรรม</h3>
+                        <div class="guide-two-col">
+                            <div class="guide-panel">
+                                <h4>พื้นที่หมู่บ้าน (จำกัดจำนวนคนงานเป๊ะ)</h4>
+                                <ul class="guide-list">
+                                    <li><strong>ช่างทำเครื่องมือ (Tool Maker)</strong> — วาง <strong>1 ตัว</strong><br>เพิ่มค่าเครื่องมือถาวร +1 (มี 3 ช่อง อัปเกรดสูงสุดช่องละ 4 = รวม 12)</li>
+                                    <li><strong>กระท่อม (Hut)</strong> — วาง <strong>2 ตัว</strong> ของผู้เล่นเดียวกัน<br>ได้คนงานเพิ่ม 1 ตัวจากกองสำรอง (สูงสุด 10 ตัว) เริ่มใช้ได้ในรอบถัดไป</li>
+                                    <li><strong>ไร่นา (Field)</strong> — วาง <strong>1 ตัว</strong><br>เลื่อนหมากเกษตรกรรมขึ้น +1 ช่วยลดอาหารที่ต้องจ่ายถาวรทุกจบเทิร์น</li>
+                                </ul>
+                            </div>
+
+                            <div class="guide-panel">
+                                <h4>ไทล์อาคาร &amp; การ์ดอารยธรรม</h4>
+                                <ul class="guide-list">
+                                    <li><strong>ไทล์อาคาร (Buildings)</strong> — วาง <strong>1 ตัว</strong><br>จ่ายทรัพยากรตามที่ระบุบนไทล์ รับคะแนนทันทีแล้วเปิดใบถัดไปในกอง (อาคารแบบระบุจำนวนไม่ตายตัว จะคิดคะแนนตามมูลค่าทรัพยากรที่จ่าย: ไม้ = 3, ดิน = 4, หิน = 5, ทอง = 6)</li>
+                                    <li><strong>การ์ดอารยธรรม (Civilization Cards)</strong> — วาง <strong>1 ตัว</strong><br>จ่ายทรัพยากร<strong>ชนิดใดก็ได้</strong>ตามช่องวาง: ช่องใกล้กองจั่วสุด <strong>4 ชิ้น</strong> ไล่ลงมาเป็น <strong>3, 2</strong> และช่องไกลกองจั่วสุด <strong>1 ชิ้น</strong></li>
+                                    <li><strong>ผลของการ์ด:</strong> <strong>ครึ่งบน</strong>ได้โบนัสทันทีตอนซื้อ (ทรัพยากร/อาหาร/คะแนน/เครื่องมือ/ทอยพิเศษ) · <strong>ครึ่งล่าง</strong>เก็บไว้นับคะแนนจบเกม หลังจบรอบให้เลื่อนการ์ดที่เหลือไปช่องที่ถูกลงแล้วเปิดเติมให้ครบ 4 ใบ</li>
+                                </ul>
+                            </div>
+                        </div>
+                    </section>
+
+                    <section class="guide-block" id="guide-feeding">
+                        <h3 class="guide-block-title">การเลี้ยงคนในเผ่า (Feeding)</h3>
+                        <div class="guide-formula">
+                            อาหารที่ต้องจ่าย = จำนวนคนงานทั้งหมด − ระดับเกษตรกรรม (ขั้นต่ำ 0)
+                        </div>
+                        <ul class="guide-list">
+                            <li>จ่ายอาหารตามจำนวนที่คำนวณได้คืนกองกลาง และพลิกไทล์เครื่องมือที่ใช้ไปในรอบนี้กลับด้านพร้อมใช้งานในรอบถัดไป</li>
+                            <li><strong>หากอาหารไม่พอ:</strong> ต้องจ่ายอาหารที่มีอยู่ทั้งหมดก่อน จากนั้นสามารถเลือกจ่าย<strong>ทรัพยากรชนิดใดก็ได้</strong>แทนอาหารที่ขาด (<strong>1 ทรัพยากร = 1 อาหาร</strong>)</li>
+                            <li><strong>หากไม่สามารถจ่ายหรือเลือกไม่จ่าย:</strong> เผ่าจะถือว่าขาดอาหารและถูกหักคะแนน <strong>-10 VP</strong> ทันที (หักคงที่ -10 ต่อรอบ ไม่ว่าจะขาดอาหาร 1 หน่วยหรือทั้งหมดก็ตาม)</li>
+                        </ul>
+                    </section>
+
+                    <section class="guide-block" id="guide-scoring">
+                        <h3 class="guide-block-title">จบเกม &amp; การนับคะแนนสุดท้าย</h3>
+                        <div class="guide-callout is-endgame">
+                            <span class="guide-callout-title">เงื่อนไขจบเกม (ตรวจเมื่อจบรอบ)</span>
+                            <ul>
+                                <li>กอง<strong>ไทล์อาคาร</strong>อย่างน้อย 1 กอง <strong>หมดเกลี้ยง</strong> หรือ</li>
+                                <li>กองจั่ว<strong>การ์ดอารยธรรม</strong>มีใบเหลือ<strong>ไม่พอเปิดเติมให้ครบ 4 ช่อง</strong></li>
+                            </ul>
+                        </div>
+
+                        <div class="guide-scoring-grid">
+                            <div class="guide-score-card">
+                                <span class="guide-score-tag tag-green">การ์ดพื้นเขียว (Culture)</span>
+                                <h4>ชุดสัญลักษณ์ยกกำลังสอง (n²)</h4>
+                                <p>นับจำนวนสัญลักษณ์ที่ไม่ซ้ำในชุดแล้ว<strong>ยกกำลังสอง</strong> เช่น 5 สัญลักษณ์ไม่ซ้ำ = 5² = <strong>25 คะแนน</strong></p>
+                                <p class="guide-score-note">หากมีใบซ้ำ ให้นำไปจัดเป็นชุดที่ 2 (หรือชุดถัดไป) แล้วคิด n² เช่นกัน เช่น 5 ไม่ซ้ำ + 2 ซ้ำที่ต่างกัน = 5² + 2² = <strong>29 คะแนน</strong></p>
+                            </div>
+                            <div class="guide-score-card">
+                                <span class="guide-score-tag tag-sand">การ์ดพื้นสีทราย (Multipliers)</span>
+                                <h4>จำนวนอาชีพ × ผลงาน</h4>
+                                <ul class="guide-mini-list">
+                                    <li><strong>ชาวนา (Farmers)</strong> × ระดับเกษตรกรรม</li>
+                                    <li><strong>คนทำเครื่องมือ (Tool Makers)</strong> × ผลรวมค่าเครื่องมือ</li>
+                                    <li><strong>ช่างก่อสร้าง (Hut Builders)</strong> × จำนวนไทล์อาคาร</li>
+                                    <li><strong>หมอผี (Shamans)</strong> × จำนวนคนงานทั้งหมด</li>
+                                </ul>
+                            </div>
+                            <div class="guide-score-card">
+                                <span class="guide-score-tag tag-amber">คะแนนอื่น ๆ &amp; ตัดสินเสมอ</span>
+                                <h4>บวกรวมคะแนนที่เหลือ</h4>
+                                <ul class="guide-mini-list">
+                                    <li><strong>คะแนนระหว่างเกม:</strong> จากอาคารและโบนัสครึ่งบนการ์ด</li>
+                                    <li><strong>ทรัพยากรคงเหลือ:</strong> ไม้ / ดิน / หิน / ทอง = <strong>1 VP / ชิ้น</strong> (อาหารไม่นับ)</li>
+                                    <li><strong>คะแนนเท่ากัน (Tie-Breaker):</strong> ผู้ที่มีผลรวม <em>เกษตรกรรม + เครื่องมือรวม + จำนวนคนงาน</em> สูงสุดเป็นผู้ชนะ</li>
+                                </ul>
+                            </div>
+                        </div>
+                    </section>
+                </div>
+
+                <footer class="guide-footer">
+                    <div>
+                        <h3 class="guide-footer-title">พร้อมลงโต๊ะแล้วหรือยัง?</h3>
+                        <p class="guide-footer-desc">ตั้งชื่อผู้เล่น สุ่มคนเริ่ม แล้วใช้ตัวช่วยทอยเต๋าและนับแต้มในหน้าเกมได้เลย</p>
+                    </div>
+                    <div class="guide-footer-actions">
+                        <a class="hero-cta" href="#/start">
+                            <span>Start Game</span>
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                                <path d="M5 12h14m0 0-6-6m6 6-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                            </svg>
+                        </a>
+                        <button type="button" class="hero-guide-btn" id="guide-back-top-btn">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                                <path d="M12 19V5m0 0-6 6m6-6 6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                            </svg>
+                            <span>กลับด้านบน</span>
+                        </button>
+                    </div>
+                </footer>
             </div>
-            <div class="hero-resource">
-                <img src="picture/wood.png" alt="Wood">
-                <span>Wood <strong>÷3</strong></span>
-            </div>
-            <div class="hero-resource">
-                <img src="picture/clay.png" alt="Clay">
-                <span>Clay <strong>÷4</strong></span>
-            </div>
-            <div class="hero-resource">
-                <img src="picture/stone.png" alt="Stone">
-                <span>Stone <strong>÷5</strong></span>
-            </div>
-            <div class="hero-resource">
-                <img src="picture/gold.png" alt="Gold">
-                <span>Gold <strong>÷6</strong></span>
-            </div>
-        </footer>
+        </article>
     </section>
 
     <section class="form setup-page" aria-label="Player setup">
@@ -199,6 +441,32 @@
         </div>
     </section>
 
+    <section class="order-page" id="order-page" aria-label="Randomize first player">
+        <div class="order-bg" aria-hidden="true"></div>
+        <div class="order-scrim" aria-hidden="true"></div>
+
+        <div class="order-stage" id="order-stage">
+            <div class="order-pointer" id="order-pointer" aria-hidden="true">
+                <div class="order-pointer-body">
+                    <span class="order-pointer-gem"></span>
+                    <svg class="order-pointer-arrow" viewBox="0 0 36 62" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M14 5H22C22.8 5 23.5 5.7 23.5 6.5V34H30.3C31.8 34 32.6 35.7 31.6 36.9L19.1 57.6C18.6 58.5 17.4 58.5 16.9 57.6L4.4 36.9C3.4 35.7 4.2 34 5.7 34H12.5V6.5C12.5 5.7 13.2 5 14 5Z" fill="currentColor" stroke="rgba(255,244,224,0.85)" stroke-width="2" stroke-linejoin="round"/>
+                    </svg>
+                </div>
+            </div>
+
+            <div class="order-wheel-viewport" id="order-wheel-viewport">
+                <div class="order-track" id="order-track"></div>
+            </div>
+
+            <div class="order-results" id="order-results" aria-label="Turn order results"></div>
+
+            <div class="order-status" id="order-status" aria-live="polite">
+                <p class="order-hint" id="order-hint">Click anywhere to spin</p>
+            </div>
+        </div>
+    </section>
+
     <div class="container game-page">
         <div class="game-bg" aria-hidden="true"></div>
         <div class="game-scrim" aria-hidden="true"></div>
@@ -216,6 +484,15 @@
                 <button type="button" class="dice d6">6</button>
                 <button type="button" class="dice d7">7</button>
                 <button type="button" class="dice d8">+1</button>
+            </div>
+            <div class="turn-controls">
+                <span class="round-badge" id="round-display">Round 1</span>
+                <button type="button" class="next-turn-btn" id="next-turn-btn" aria-label="Advance to next player's turn">
+                    <span>Next Turn</span>
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                        <path d="M5 12h14m0 0-6-6m6 6-6 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                </button>
             </div>
             <div class="time-container">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true">
@@ -255,7 +532,13 @@
                 </div>
             </div>
 
-            <div class="score-container">
+            <div class="score-container" id="score-container">
+                <div class="turn-pointer" id="turn-pointer" aria-hidden="true">
+                    <span class="turn-pointer-pill">TURN</span>
+                    <svg class="turn-pointer-tip" viewBox="0 0 20 12" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M10 11L1.5 1H18.5L10 11Z" fill="currentColor"/>
+                    </svg>
+                </div>
                 <div class="player1 player">
                     <div class="player-head">
                         <span class="player-dot"></span>
@@ -265,6 +548,11 @@
                     <div class="score-input-row">
                         <input type="text" inputmode="numeric" class="score-player1" enterkeyhint="done" placeholder="+pts" aria-label="Add score for Player 1">
                         <button type="button" class="score-add-btn" data-target="score-player1" aria-label="Apply score for Player 1">+</button>
+                    </div>
+                    <div class="score-quick-row" role="group" aria-label="Quick add score for Player 1">
+                        <button type="button" class="score-quick-btn" data-target="score-player1" data-delta="1">+1</button>
+                        <button type="button" class="score-quick-btn" data-target="score-player1" data-delta="5">+5</button>
+                        <button type="button" class="score-quick-btn" data-target="score-player1" data-delta="10">+10</button>
                     </div>
                 </div>
 
@@ -278,6 +566,11 @@
                         <input type="text" inputmode="numeric" class="score-player2" enterkeyhint="done" placeholder="+pts" aria-label="Add score for Player 2">
                         <button type="button" class="score-add-btn" data-target="score-player2" aria-label="Apply score for Player 2">+</button>
                     </div>
+                    <div class="score-quick-row" role="group" aria-label="Quick add score for Player 2">
+                        <button type="button" class="score-quick-btn" data-target="score-player2" data-delta="1">+1</button>
+                        <button type="button" class="score-quick-btn" data-target="score-player2" data-delta="5">+5</button>
+                        <button type="button" class="score-quick-btn" data-target="score-player2" data-delta="10">+10</button>
+                    </div>
                 </div>
 
                 <div class="player3 player">
@@ -290,6 +583,11 @@
                         <input type="text" inputmode="numeric" class="score-player3" enterkeyhint="done" placeholder="+pts" aria-label="Add score for Player 3">
                         <button type="button" class="score-add-btn" data-target="score-player3" aria-label="Apply score for Player 3">+</button>
                     </div>
+                    <div class="score-quick-row" role="group" aria-label="Quick add score for Player 3">
+                        <button type="button" class="score-quick-btn" data-target="score-player3" data-delta="1">+1</button>
+                        <button type="button" class="score-quick-btn" data-target="score-player3" data-delta="5">+5</button>
+                        <button type="button" class="score-quick-btn" data-target="score-player3" data-delta="10">+10</button>
+                    </div>
                 </div>
 
                 <div class="player4 player">
@@ -301,6 +599,11 @@
                     <div class="score-input-row">
                         <input type="text" inputmode="numeric" class="score-player4" enterkeyhint="done" placeholder="+pts" aria-label="Add score for Player 4">
                         <button type="button" class="score-add-btn" data-target="score-player4" aria-label="Apply score for Player 4">+</button>
+                    </div>
+                    <div class="score-quick-row" role="group" aria-label="Quick add score for Player 4">
+                        <button type="button" class="score-quick-btn" data-target="score-player4" data-delta="1">+1</button>
+                        <button type="button" class="score-quick-btn" data-target="score-player4" data-delta="5">+5</button>
+                        <button type="button" class="score-quick-btn" data-target="score-player4" data-delta="10">+10</button>
                     </div>
                 </div>
             </div>
