@@ -22,6 +22,7 @@ const total = document.querySelector('.dice-point-total')
 
 
 const heroSection = document.querySelector('.hero')
+const guidePage = document.querySelector('.guide-page')
 
 const formContainer = document.querySelector('.form')
 const orderPage = document.querySelector('#order-page')
@@ -111,7 +112,7 @@ let orderCurrentTrackPos = 0
 let orderLastTickIdx = null
 let orderWinnerIdx = 0
 
-const VALID_ROUTES = ['/home', '/start', '/order', '/game']
+const VALID_ROUTES = ['/home', '/guide', '/start', '/order', '/game']
 let currentActiveRoute = null
 let routeTransitionTimer = null
 let lastPointerOrigin = null
@@ -129,6 +130,7 @@ function getRevealOrigin() {
 
 function getRouteSection(route) {
     if (route === '/home') return heroSection
+    if (route === '/guide') return guidePage
     if (route === '/start') return formContainer
     if (route === '/order') return orderPage
     return gameContainer
@@ -155,11 +157,15 @@ function clearTransitionClasses(el) {
 }
 
 function setBodyRouteClass(activeRoute) {
-    document.body.classList.remove('is-hero', 'is-start', 'is-order', 'is-game')
+    document.body.classList.remove('is-hero', 'is-guide', 'is-start', 'is-order', 'is-game')
     if (activeRoute === '/home') document.body.classList.add('is-hero')
+    else if (activeRoute === '/guide') document.body.classList.add('is-guide')
     else if (activeRoute === '/start') document.body.classList.add('is-start')
     else if (activeRoute === '/order') document.body.classList.add('is-order')
     else document.body.classList.add('is-game')
+    if (formContainer) {
+        formContainer.inert = activeRoute !== '/start'
+    }
 }
 
 function applyRouteDOM(activeRoute) {
@@ -168,14 +174,15 @@ function applyRouteDOM(activeRoute) {
         heroSection.classList.remove('is-hidden')
     }
     clearTransitionClasses(heroSection)
+    clearTransitionClasses(guidePage)
     clearTransitionClasses(formContainer)
     clearTransitionClasses(orderPage)
     clearTransitionClasses(gameContainer)
 
     if (activeRoute !== '/home' && heroSection) {
         heroSection.classList.add('is-hidden')
-        window.scrollTo(0, 0)
     }
+    window.scrollTo(0, 0)
     formContainer.style.display = ''
     gameContainer.style.display = ''
     timeCotainer.style.display = ''
@@ -228,6 +235,7 @@ function renderRoute(route, options = {}) {
     }
 
     clearTransitionClasses(heroSection)
+    clearTransitionClasses(guidePage)
     clearTransitionClasses(formContainer)
     clearTransitionClasses(orderPage)
     clearTransitionClasses(gameContainer)
@@ -306,22 +314,14 @@ if (!window.location.hash) {
 }
 
 /* ===========================
-   Home How-to-Play Guide Nav
+   Guide Page Navigation
    =========================== */
-const heroGuideBtn = document.querySelector('#hero-guide-btn')
 const guideBackTopBtn = document.querySelector('#guide-back-top-btn')
-const guideSection = document.querySelector('#how-to-play')
 const guideNavLinks = document.querySelectorAll('.guide-nav-link')
 const guideBlocks = document.querySelectorAll('.guide-block')
 
 function getScrollBehavior() {
     return window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'
-}
-
-if (heroGuideBtn && guideSection) {
-    heroGuideBtn.addEventListener('click', () => {
-        guideSection.scrollIntoView({ behavior: getScrollBehavior(), block: 'start' })
-    })
 }
 
 if (guideBackTopBtn) {
@@ -417,7 +417,17 @@ let characterGhostTimer = null
 let setupPageGhostTimer = null
 let paintWipeTimer = null
 let paintWipeRaf = null
+let paintCleanupRaf = null
 let pendingPaintColor = null
+
+function restoreCharacterModelVisibility() {
+    if (!characterModel) return
+    const prevTransition = characterModel.style.transition
+    characterModel.style.transition = 'none'
+    characterModel.style.opacity = ''
+    void characterModel.offsetWidth
+    characterModel.style.transition = prevTransition
+}
 
 function clearPaintWipe(commitPending = false) {
     if (paintWipeTimer) {
@@ -428,10 +438,15 @@ function clearPaintWipe(commitPending = false) {
         cancelAnimationFrame(paintWipeRaf)
         paintWipeRaf = null
     }
+    if (paintCleanupRaf) {
+        cancelAnimationFrame(paintCleanupRaf)
+        paintCleanupRaf = null
+    }
     characterStage.querySelectorAll('.character-paint-layer').forEach(node => node.remove())
     if (commitPending && pendingPaintColor) {
         commitModelTintImmediate(pendingPaintColor)
     }
+    restoreCharacterModelVisibility()
     pendingPaintColor = null
 }
 
@@ -457,8 +472,116 @@ function runPaintReveal(newColor, prevColor) {
         return
     }
 
-    // 3D <model-viewer> path: capture live WebGL frame, overlay new color, wavy brush wipe top-to-bottom
+    // 3D <model-viewer> path: mirror the live WebGL canvas into two lockstep layers
+    // (prevColor base + newColor masked wipe) so silhouettes align pixel-for-pixel even during fast rotation
     if (isModelLoaded && characterModel && characterModel.classList.contains('is-ready')) {
+        const sourceCanvas = characterModel.shadowRoot
+            ? characterModel.shadowRoot.querySelector('canvas')
+            : null
+        const gl = sourceCanvas
+            ? (sourceCanvas.getContext('webgl2') || sourceCanvas.getContext('webgl'))
+            : null
+        const canMirrorDirect = Boolean(
+            sourceCanvas &&
+            sourceCanvas.width > 0 &&
+            sourceCanvas.height > 0 &&
+            gl &&
+            gl.getContextAttributes &&
+            gl.getContextAttributes()?.preserveDrawingBuffer === true
+        )
+
+        if (canMirrorDirect) {
+            const baseLayer = document.createElement('canvas')
+            baseLayer.className = 'character-paint-layer is-paint-base'
+            baseLayer.setAttribute('aria-hidden', 'true')
+            baseLayer.style.filter = prevColor && COLOR_META[prevColor]
+                ? COLOR_META[prevColor].filter
+                : 'none'
+
+            const wipeLayer = document.createElement('canvas')
+            wipeLayer.className = 'character-paint-layer'
+            wipeLayer.setAttribute('aria-hidden', 'true')
+            wipeLayer.style.filter = COLOR_META[newColor].filter
+
+            const baseCtx = baseLayer.getContext('2d')
+            const wipeCtx = wipeLayer.getContext('2d')
+
+            function drawMirrorFrame() {
+                const w = sourceCanvas.width
+                const h = sourceCanvas.height
+                if (!w || !h || !baseCtx || !wipeCtx) return false
+                if (baseLayer.width !== w || baseLayer.height !== h) {
+                    baseLayer.width = w
+                    baseLayer.height = h
+                    wipeLayer.width = w
+                    wipeLayer.height = h
+                }
+                baseCtx.clearRect(0, 0, w, h)
+                baseCtx.drawImage(sourceCanvas, 0, 0, w, h)
+                wipeCtx.clearRect(0, 0, w, h)
+                wipeCtx.drawImage(baseLayer, 0, 0, w, h)
+                return true
+            }
+
+            let drewFirst = false
+            try {
+                drewFirst = drawMirrorFrame()
+            } catch {
+                drewFirst = false
+            }
+
+            if (drewFirst) {
+                pendingPaintColor = newColor
+                characterStage.append(baseLayer, wipeLayer)
+
+                // Keep live <model-viewer> interactive (for dragging) while hidden behind lockstep mirrors
+                const prevOpacityTransition = characterModel.style.transition
+                characterModel.style.transition = 'none'
+                characterModel.style.opacity = '0.001'
+                void characterModel.offsetWidth
+                characterModel.style.transition = prevOpacityTransition
+
+                function syncCanvasFrame() {
+                    if (!pendingPaintColor || !wipeLayer.isConnected) return
+                    try {
+                        drawMirrorFrame()
+                    } catch {}
+                    paintWipeRaf = requestAnimationFrame(syncCanvasFrame)
+                }
+                paintWipeRaf = requestAnimationFrame(syncCanvasFrame)
+
+                void wipeLayer.offsetWidth
+                requestAnimationFrame(() => {
+                    wipeLayer.classList.add('is-wiping')
+                })
+
+                paintWipeTimer = setTimeout(() => {
+                    paintWipeTimer = null
+                    // Commit newColor onto the live model and reveal it BEHIND the completed newColor overlay
+                    // Wait 2 rAFs before tearing down overlays so zero previous-color edges ever flash
+                    commitModelTintImmediate(newColor)
+                    restoreCharacterModelVisibility()
+                    baseLayer.remove()
+                    paintCleanupRaf = requestAnimationFrame(() => {
+                        paintCleanupRaf = requestAnimationFrame(() => {
+                            paintCleanupRaf = null
+                            if (paintWipeRaf) {
+                                cancelAnimationFrame(paintWipeRaf)
+                                paintWipeRaf = null
+                            }
+                            if (pendingPaintColor === newColor) {
+                                pendingPaintColor = null
+                            }
+                            wipeLayer.remove()
+                        })
+                    })
+                }, 2040)
+                return
+            }
+        }
+
+        // Lockstep double-<img> fallback (safe when WebGL preserveDrawingBuffer is false):
+        // Both base (prevColor) and wipe (newColor) decode and display the exact same frame together
         let dataUrl = ''
         try {
             dataUrl = characterModel.toDataURL('image/png')
@@ -471,50 +594,86 @@ function runPaintReveal(newColor, prevColor) {
             return
         }
 
-        // Keep auto-rotate running; sync the painted layer frame-by-frame to the spinning 3D model
-        if (prevColor) {
-            commitModelTintImmediate(prevColor)
-        }
         pendingPaintColor = newColor
 
-        const layer = document.createElement('img')
-        layer.className = 'character-paint-layer'
-        layer.src = dataUrl
-        layer.alt = ''
-        layer.setAttribute('aria-hidden', 'true')
-        layer.style.filter = COLOR_META[newColor].filter
-        characterStage.appendChild(layer)
+        const baseImg = document.createElement('img')
+        baseImg.className = 'character-paint-layer is-paint-base'
+        baseImg.src = dataUrl
+        baseImg.alt = ''
+        baseImg.setAttribute('aria-hidden', 'true')
+        baseImg.style.filter = prevColor && COLOR_META[prevColor]
+            ? COLOR_META[prevColor].filter
+            : 'none'
 
-        let lastSync = performance.now()
-        function syncFrame(now) {
-            if (!pendingPaintColor || !layer.isConnected) return
-            if (now - lastSync >= 33) {
-                lastSync = now
+        const wipeImg = document.createElement('img')
+        wipeImg.className = 'character-paint-layer'
+        wipeImg.src = dataUrl
+        wipeImg.alt = ''
+        wipeImg.setAttribute('aria-hidden', 'true')
+        wipeImg.style.filter = COLOR_META[newColor].filter
+
+        characterStage.append(baseImg, wipeImg)
+
+        const prevOpacityTransition = characterModel.style.transition
+        characterModel.style.transition = 'none'
+        characterModel.style.opacity = '0.001'
+        void characterModel.offsetWidth
+        characterModel.style.transition = prevOpacityTransition
+
+        let isDecoding = false
+        function syncFrame() {
+            if (!pendingPaintColor || !wipeImg.isConnected) return
+            if (!isDecoding) {
                 try {
                     const frame = characterModel.toDataURL('image/png')
                     if (frame && frame !== 'data:,') {
-                        layer.src = frame
+                        isDecoding = true
+                        const preloader = new Image()
+                        preloader.src = frame
+                        const applyBoth = () => {
+                            isDecoding = false
+                            if (!pendingPaintColor || !wipeImg.isConnected) return
+                            baseImg.src = frame
+                            wipeImg.src = frame
+                        }
+                        if (preloader.decode) {
+                            preloader.decode().then(applyBoth).catch(applyBoth)
+                        } else {
+                            preloader.onload = applyBoth
+                            preloader.onerror = () => { isDecoding = false }
+                        }
                     }
-                } catch {}
+                } catch {
+                    isDecoding = false
+                }
             }
             paintWipeRaf = requestAnimationFrame(syncFrame)
         }
         paintWipeRaf = requestAnimationFrame(syncFrame)
 
-        void layer.offsetWidth
+        void wipeImg.offsetWidth
         requestAnimationFrame(() => {
-            layer.classList.add('is-wiping')
+            wipeImg.classList.add('is-wiping')
         })
 
         paintWipeTimer = setTimeout(() => {
             paintWipeTimer = null
-            if (paintWipeRaf) {
-                cancelAnimationFrame(paintWipeRaf)
-                paintWipeRaf = null
-            }
             commitModelTintImmediate(newColor)
-            pendingPaintColor = null
-            layer.remove()
+            restoreCharacterModelVisibility()
+            baseImg.remove()
+            paintCleanupRaf = requestAnimationFrame(() => {
+                paintCleanupRaf = requestAnimationFrame(() => {
+                    paintCleanupRaf = null
+                    if (paintWipeRaf) {
+                        cancelAnimationFrame(paintWipeRaf)
+                        paintWipeRaf = null
+                    }
+                    if (pendingPaintColor === newColor) {
+                        pendingPaintColor = null
+                    }
+                    wipeImg.remove()
+                })
+            })
         }, 2040)
         return
     }
@@ -878,6 +1037,9 @@ function commitCurrentPlayer() {
 
 function goNextPlayer() {
     if (!commitCurrentPlayer()) return
+    const saved = playersData[currentSetupIdx]
+    const colorLabel = COLOR_META[saved.color]?.label?.replace(' Tribe', '') || saved.color
+    showToast(`Added ${saved.name} (${colorLabel})`, { color: saved.color })
     if (currentSetupIdx < 3) {
         runSetupPageSlide('next', () => {
             currentSetupIdx += 1
@@ -1015,7 +1177,73 @@ function createOrderCardElement() {
     figure.append(glow, img, pedestal)
     card.append(head, figure)
 
-    return { el: card, rankEl: rank, nameEl, imgEl: img, lastPlayerIdx: -1 }
+    return { el: card, figureEl: figure, rankEl: rank, nameEl, imgEl: img, modelEl: null, lastPlayerIdx: -1 }
+}
+
+function clearOrderIdleModels() {
+    orderPool.forEach(slot => {
+        if (slot.modelEl) {
+            slot.modelEl.remove()
+            slot.modelEl = null
+        }
+        if (slot.figureEl) {
+            slot.figureEl.classList.remove('has-model')
+        }
+    })
+}
+
+function attachOrderIdleModel(slot, playerIdx, playerData) {
+    if (!slot.figureEl || !playerData) return
+    const meta = COLOR_META[playerData.color]
+    const filter = meta ? meta.filter : 'none'
+    const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+
+    if (slot.modelEl && slot.modelEl.dataset.color === playerData.color) {
+        return
+    }
+    if (slot.modelEl) {
+        slot.modelEl.remove()
+        slot.modelEl = null
+    }
+    slot.figureEl.classList.remove('has-model')
+
+    const mv = document.createElement('model-viewer')
+    mv.className = 'order-card-model'
+    mv.dataset.color = playerData.color
+    mv.setAttribute('src', 'charactor.glb')
+    mv.setAttribute('loading', 'eager')
+    mv.setAttribute('reveal', 'auto')
+    mv.setAttribute('interaction-prompt', 'none')
+    mv.setAttribute('exposure', '1.15')
+    mv.setAttribute('shadow-intensity', '0.55')
+    mv.setAttribute('shadow-softness', '0.85')
+    mv.setAttribute('camera-orbit', `${(playerIdx * 36) % 360}deg 78deg auto`)
+    mv.setAttribute('field-of-view', '30deg')
+    mv.setAttribute('alt', '')
+    mv.setAttribute('aria-hidden', 'true')
+    if (!prefersReduced) {
+        mv.setAttribute('auto-rotate', '')
+        mv.setAttribute('auto-rotate-delay', '0')
+        mv.setAttribute('rotation-per-second', '34deg')
+    }
+    mv.style.filter = filter
+
+    mv.addEventListener('load', () => {
+        if (!mv.isConnected || orderPhase !== 'idle') return
+        mv.classList.add('is-ready')
+        slot.figureEl.classList.add('has-model')
+    }, { once: true })
+
+    mv.addEventListener('error', () => {
+        if (slot.modelEl === mv) {
+            mv.remove()
+            slot.modelEl = null
+            slot.figureEl.classList.remove('has-model')
+        }
+    }, { once: true })
+
+    slot.modelEl = mv
+    slot.figureEl.appendChild(mv)
 }
 
 function ensureOrderPool() {
@@ -1140,12 +1368,18 @@ function renderOrderIdleFrame() {
         slot.el.classList.remove('is-winner-card')
         if (i < n) {
             bindOrderCard(slot, i)
+            attachOrderIdleModel(slot, i, remainingOrderPlayers[i])
             const dx = (i - center) * idleStride
             slot.el.style.opacity = '1'
             slot.el.style.zIndex = '2'
             slot.el.style.transform = `translate3d(${dx}px, -50%, 0) scale(1)`
             slot.el.style.visibility = 'visible'
         } else {
+            if (slot.modelEl) {
+                slot.modelEl.remove()
+                slot.modelEl = null
+                slot.figureEl.classList.remove('has-model')
+            }
             slot.el.style.opacity = '0'
             slot.el.style.visibility = 'hidden'
         }
@@ -1194,6 +1428,7 @@ function renderOrderWheelAt(trackPos, options = {}) {
 }
 
 function resetOrderPoolBindings() {
+    clearOrderIdleModels()
     orderPool.forEach(slot => {
         slot.lastPlayerIdx = -1
         slot.el.classList.remove('is-winner-card')
@@ -1331,7 +1566,8 @@ function playWheelWinSound() {
     } catch {}
 }
 
-function finalizeOrderRound(winnerIdx) {
+function finalizeOrderRound(winnerIdx, options = {}) {
+    const { skipped = false } = options
     orderPendingSpin = null
     const picked = remainingOrderPlayers[winnerIdx]
     const rank = turnOrderList.length + 1
@@ -1339,6 +1575,7 @@ function finalizeOrderRound(winnerIdx) {
     setOrderPointerColor(winnerIdx)
     playWheelWinSound()
 
+    const prefix = skipped ? 'Skipped · ' : ''
     const unpicked = remainingOrderPlayers.filter((_, i) => i !== winnerIdx)
     if (unpicked.length === 1) {
         // Last remaining player automatically takes the final rank
@@ -1353,6 +1590,10 @@ function finalizeOrderRound(winnerIdx) {
                 ? `${picked.name} goes first — Click anywhere to start`
                 : `Turn order complete — Click anywhere to start`
         }
+        const summary = turnOrderList.length === 2
+            ? `${picked.name} goes first`
+            : turnOrderList.map((p, i) => `${i + 1}. ${p.name}`).join(' → ')
+        showToast(`${prefix}${summary}`, { color: turnOrderList[0].color, duration: 3400 })
         orderFinalLineupTimer = setTimeout(() => {
             orderFinalLineupTimer = null
             if (orderPhase === 'winner') {
@@ -1367,6 +1608,7 @@ function finalizeOrderRound(winnerIdx) {
             const nextRank = formatOrdinal(rank + 1)
             orderHint.innerText = `${picked.name} is ${formatOrdinal(rank)} — Click anywhere to spin for ${nextRank}`
         }
+        showToast(`${prefix}${picked.name} is ${formatOrdinal(rank)}`, { color: picked.color })
     }
 }
 
@@ -1380,6 +1622,7 @@ function startNextOrderSpin() {
 function beginOrderSpin() {
     if ((orderPhase !== 'idle' && orderPhase !== 'round-winner') || remainingOrderPlayers.length < 2) return
     stopOrderAnimation()
+    clearOrderIdleModels()
     unlockOrderAudio()
 
     const n = remainingOrderPlayers.length
@@ -1407,6 +1650,10 @@ function beginOrderSpin() {
                 ? `${turnOrderList[0].name} goes first — Click anywhere to start`
                 : `Turn order complete — Click anywhere to start`
         }
+        const summary = turnOrderList.length === 2
+            ? `${turnOrderList[0].name} goes first`
+            : turnOrderList.map((p, i) => `${i + 1}. ${p.name}`).join(' → ')
+        showToast(summary, { color: turnOrderList[0].color, duration: 3400 })
         return
     }
 
@@ -1529,7 +1776,7 @@ function skipOrderAnimation() {
     orderPendingSpin = null
     orderCurrentTrackPos = baseTarget
     renderOrderWheelAt(baseTarget, { cloneFade: 1, strideOverride: spinStride, winnerMode: true })
-    finalizeOrderRound(winnerIdx)
+    finalizeOrderRound(winnerIdx, { skipped: true })
 }
 
 function handleOrderAdvanceAction() {
@@ -1602,10 +1849,14 @@ function setTurn(idx, options = {}) {
 function advanceTurn() {
     if (activePlayers.length === 0) return
     const nextIdx = (currentTurnIdx + 1) % activePlayers.length
-    if (nextIdx === firstPlayerIdx) {
+    const isNewRound = nextIdx === firstPlayerIdx
+    if (isNewRound) {
         roundNumber += 1
     }
     setTurn(nextIdx)
+    const active = activePlayers[currentTurnIdx]
+    const msg = isNewRound ? `Round ${roundNumber} · ${active.name}'s turn` : `${active.name}'s turn`
+    showToast(msg, { color: active.color })
 }
 
 if (nextTurnBtn) {
@@ -1632,6 +1883,7 @@ window.addEventListener('resize', () => {
 
 function enterGameFromOrder() {
     stopOrderAnimation()
+    clearOrderIdleModels()
     player.forEach(p => {
         p.style.display = 'none'
         p.classList.remove('is-turn')
@@ -1652,6 +1904,10 @@ function enterGameFromOrder() {
         setTurn(firstPlayerIdx, { immediate: true })
     })
     timer()
+    const starter = activePlayers[firstPlayerIdx]
+    if (starter) {
+        showToast(`Game started · ${starter.name} goes first`, { color: starter.color, duration: 3000 })
+    }
 }
 
 function start() {
@@ -1672,22 +1928,33 @@ function start() {
     setupError.innerText = ''
     prepareOrderPage(readyPlayers)
     navigateTo('/order')
+    showToast(`Randomizing turn order (${readyPlayers.length} players)`)
 }
 
 function applyScoreDelta(targetClass, delta) {
     let updatedScoreEl = null
+    let playerIdx = -1
+    let newScore = 0
     if (targetClass === 'score-player1') {
         scorePlayer1 += delta
         updatedScoreEl = score1
+        playerIdx = 0
+        newScore = scorePlayer1
     } else if (targetClass === 'score-player2') {
         scorePlayer2 += delta
         updatedScoreEl = score2
+        playerIdx = 1
+        newScore = scorePlayer2
     } else if (targetClass === 'score-player3') {
         scorePlayer3 += delta
         updatedScoreEl = score3
+        playerIdx = 2
+        newScore = scorePlayer3
     } else if (targetClass === 'score-player4') {
         scorePlayer4 += delta
         updatedScoreEl = score4
+        playerIdx = 3
+        newScore = scorePlayer4
     } else {
         return
     }
@@ -1697,6 +1964,11 @@ function applyScoreDelta(targetClass, delta) {
     score3.innerText = scorePlayer3
     score4.innerText = scorePlayer4
     replayAnimation(updatedScoreEl, 'is-value-bump')
+
+    const p = activePlayers[playerIdx]
+    const name = p ? p.name : `Player ${playerIdx + 1}`
+    const sign = delta >= 0 ? '+' : ''
+    showToast(`${name} ${sign}${delta} → ${newScore} pts`, { color: p?.color })
 }
 
 function addScore(el) {
@@ -1742,21 +2014,46 @@ function updateSupplyDisplay(points) {
     ;[food, wood, clay, stone, gold].forEach(el => replayAnimation(el, 'is-value-bump'))
 }
 
-function showRollToast(label, points) {
+const MAX_TOASTS = 4
+
+function removeToast(el) {
+    if (!el || !el.isConnected || el.dataset.leaving === '1') return
+    el.dataset.leaving = '1'
+    el.classList.add('is-toast-leaving')
+    setTimeout(() => {
+        el.remove()
+        if (notiContainer.children.length === 0) {
+            notiContainer.style.display = 'none'
+        }
+    }, 160)
+}
+
+function showToast(message, options = {}) {
+    if (!notiContainer || !message) return
+    const { color = null, duration = 2600 } = options
     const noti = document.createElement('p')
-    noti.innerText = label === '+1' ? `+1 Bonus | Total: ${points}` : `Rolled ${label} dice | Total: ${points}`
+    noti.innerText = message
+
+    const accent = color && COLOR_META[color] ? COLOR_META[color].hex : '#e09132'
+    noti.style.setProperty('--toast-accent', accent)
+
     notiContainer.style.display = 'flex'
     notiContainer.prepend(noti)
 
-    setTimeout(() => {
-        noti.classList.add('is-toast-leaving')
-        setTimeout(() => {
-            noti.remove()
-            if (notiContainer.children.length === 0) {
-                notiContainer.style.display = 'none'
-            }
-        }, 160)
-    }, 2850)
+    // Keep stack tidy when user taps actions rapidly
+    const activeToasts = [...notiContainer.children].filter(el => el.dataset.leaving !== '1')
+    while (activeToasts.length > MAX_TOASTS) {
+        removeToast(activeToasts.pop())
+    }
+
+    setTimeout(() => removeToast(noti), duration)
+}
+
+function showRollToast(label, points) {
+    const msg = label === '+1'
+        ? `+1 Bonus · Total: ${points}`
+        : `Rolled ${label} dice · Total: ${points}`
+    showToast(msg)
 }
 
 function settleRollImmediately() {

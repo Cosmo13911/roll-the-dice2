@@ -3,7 +3,7 @@
 
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Stone Age</title>
     <link rel="icon" type="image/svg+xml" href="https://cf.geekdo-images.com/elmZegVZ6gp4_5izUgxGQQ__itemrep/img/vApiI-gvXtwafEriPc4jDVJ1ajA=/fit-in/246x300/filters:strip_icc()/pic1632539.jpg"/>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -11,18 +11,85 @@
     <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Noto+Sans+Thai:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Roboto:ital,wght@0,100..900;1,100..900&display=swap"
         rel="stylesheet">
     <link rel="stylesheet" href="style.css">
+    <link rel="preload" href="charactor.glb" as="fetch" crossorigin>
     <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/3.5.0/model-viewer.min.js"></script>
 </head>
 
 <body class="is-hero">
     <section class="hero" aria-label="Welcome to Stone Age">
-        <div class="hero-fold" id="hero-top">
-            <div class="hero-bg" aria-hidden="true"></div>
-            <div class="hero-scrim" aria-hidden="true"></div>
+        <div class="hero-bg" aria-hidden="true"></div>
+        <div class="hero-scrim" aria-hidden="true"></div>
 
-            <header class="hero-header">
-                <a class="hero-brand" href="#/home">
-                    <svg class="hero-mark" width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <header class="hero-header">
+            <a class="hero-brand" href="#/home">
+                <svg class="hero-mark" width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                    <rect x="3" y="3" width="18" height="18" rx="4" stroke="currentColor" stroke-width="1.8"/>
+                    <circle cx="8.5" cy="8.5" r="1.4" fill="currentColor"/>
+                    <circle cx="15.5" cy="8.5" r="1.4" fill="currentColor"/>
+                    <circle cx="12" cy="12" r="1.4" fill="currentColor"/>
+                    <circle cx="8.5" cy="15.5" r="1.4" fill="currentColor"/>
+                    <circle cx="15.5" cy="15.5" r="1.4" fill="currentColor"/>
+                </svg>
+                <span>Stone Age</span>
+            </a>
+            <span class="hero-meta">2–4 Players · Tabletop Companion</span>
+        </header>
+
+        <main class="hero-content">
+            <h1 class="hero-title">Stone Age</h1>
+            <p class="hero-desc">
+                Roll up to seven dice, calculate every resource instantly, and keep score around the table without slowing the game down.
+            </p>
+            <div class="hero-actions">
+                <a class="hero-cta" id="hero-start-btn" href="#/start">
+                    <span>Start Game</span>
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                        <path d="M5 12h14m0 0-6-6m6 6-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                </a>
+                <a class="hero-guide-btn" id="hero-guide-btn" href="#/guide">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                        <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+                        <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2Z" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+                        <path d="M9 7h7M9 11h5" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>
+                    </svg>
+                    <span>คู่มือวิธีเล่น</span>
+                </a>
+            </div>
+        </main>
+
+        <footer class="hero-resources" aria-label="Resource divisors">
+            <div class="hero-resource">
+                <img src="picture/food.png" alt="Food">
+                <span>Food <strong>÷2</strong></span>
+            </div>
+            <div class="hero-resource">
+                <img src="picture/wood.png" alt="Wood">
+                <span>Wood <strong>÷3</strong></span>
+            </div>
+            <div class="hero-resource">
+                <img src="picture/clay.png" alt="Clay">
+                <span>Clay <strong>÷4</strong></span>
+            </div>
+            <div class="hero-resource">
+                <img src="picture/stone.png" alt="Stone">
+                <span>Stone <strong>÷5</strong></span>
+            </div>
+            <div class="hero-resource">
+                <img src="picture/gold.png" alt="Gold">
+                <span>Gold <strong>÷6</strong></span>
+            </div>
+        </footer>
+    </section>
+
+    <section class="guide-page guide-section" id="how-to-play" aria-label="คู่มือวิธีเล่น Stone Age">
+        <div class="guide-bg-wrap" aria-hidden="true">
+            <div class="guide-bg"></div>
+        </div>
+        <header class="guide-navbar">
+            <div class="guide-navbar-inner">
+                <a class="guide-back-link" href="#/home" aria-label="กลับหน้าแรก Stone Age">
+                    <svg class="hero-mark" width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
                         <rect x="3" y="3" width="18" height="18" rx="4" stroke="currentColor" stroke-width="1.8"/>
                         <circle cx="8.5" cy="8.5" r="1.4" fill="currentColor"/>
                         <circle cx="15.5" cy="8.5" r="1.4" fill="currentColor"/>
@@ -31,60 +98,31 @@
                         <circle cx="15.5" cy="15.5" r="1.4" fill="currentColor"/>
                     </svg>
                     <span>Stone Age</span>
+                    <span class="guide-back-divider" aria-hidden="true">·</span>
+                    <span class="guide-back-label">หน้าแรก</span>
                 </a>
-                <span class="hero-meta">2–4 Players · Tabletop Companion</span>
-            </header>
 
-            <main class="hero-content">
-                <h1 class="hero-title">Stone Age</h1>
-                <p class="hero-desc">
-                    Roll up to seven dice, calculate every resource instantly, and keep score around the table without slowing the game down.
-                </p>
-                <div class="hero-actions">
-                    <a class="hero-cta" id="hero-start-btn" href="#/start">
-                        <span>Start Game</span>
-                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                            <path d="M5 12h14m0 0-6-6m6 6-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-                        </svg>
-                    </a>
-                    <button type="button" class="hero-guide-btn" id="hero-guide-btn">
-                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                            <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
-                            <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2Z" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
-                            <path d="M9 7h7M9 11h5" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>
-                        </svg>
-                        <span>คู่มือวิธีเล่น</span>
-                    </button>
-                </div>
-            </main>
+                <nav class="guide-nav" aria-label="หัวข้อคู่มือ">
+                    <a class="guide-nav-link is-active" href="#guide-overview">ภาพรวม</a>
+                    <a class="guide-nav-link" href="#guide-setup">เตรียมเกม</a>
+                    <a class="guide-nav-link" href="#guide-phases">3 เฟสต่อรอบ</a>
+                    <a class="guide-nav-link" href="#guide-dice">ทอย &amp; หารแต้ม</a>
+                    <a class="guide-nav-link" href="#guide-village">หมู่บ้าน &amp; การ์ด</a>
+                    <a class="guide-nav-link" href="#guide-feeding">เลี้ยงคน</a>
+                    <a class="guide-nav-link" href="#guide-scoring">จบเกม &amp; คะแนน</a>
+                </nav>
 
-            <footer class="hero-resources" aria-label="Resource divisors">
-                <div class="hero-resource">
-                    <img src="picture/food.png" alt="Food">
-                    <span>Food <strong>÷2</strong></span>
-                </div>
-                <div class="hero-resource">
-                    <img src="picture/wood.png" alt="Wood">
-                    <span>Wood <strong>÷3</strong></span>
-                </div>
-                <div class="hero-resource">
-                    <img src="picture/clay.png" alt="Clay">
-                    <span>Clay <strong>÷4</strong></span>
-                </div>
-                <div class="hero-resource">
-                    <img src="picture/stone.png" alt="Stone">
-                    <span>Stone <strong>÷5</strong></span>
-                </div>
-                <div class="hero-resource">
-                    <img src="picture/gold.png" alt="Gold">
-                    <span>Gold <strong>÷6</strong></span>
-                </div>
-            </footer>
-        </div>
+                <a class="guide-start-link" href="#/start">
+                    <span>Start Game</span>
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                        <path d="M5 12h14m0 0-6-6m6 6-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                </a>
+            </div>
+        </header>
 
-        <article class="guide-section" id="how-to-play" aria-label="คู่มือวิธีเล่น Stone Age">
-            <div class="guide-inner">
-                <header class="guide-header">
+        <div class="guide-inner">
+            <header class="guide-header">
                     <p class="guide-eyebrow">คู่มือการเล่น · Official Rules</p>
                     <h2 class="guide-title">วิธีเล่น Stone Age</h2>
                     <p class="guide-subtitle">
@@ -92,19 +130,13 @@
                     </p>
                 </header>
 
-                <nav class="guide-nav" aria-label="หัวข้อคู่มือ">
-                    <a class="guide-nav-link is-active" href="#guide-overview">ภาพรวม</a>
-                    <a class="guide-nav-link" href="#guide-setup">เตรียมเกม</a>
-                    <a class="guide-nav-link" href="#guide-phases">3 เฟสต่อรอบ</a>
-                    <a class="guide-nav-link" href="#guide-dice">ทอย & หารแต้ม</a>
-                    <a class="guide-nav-link" href="#guide-village">หมู่บ้าน & การ์ด</a>
-                    <a class="guide-nav-link" href="#guide-feeding">เลี้ยงคน</a>
-                    <a class="guide-nav-link" href="#guide-scoring">จบเกม & คะแนน</a>
-                </nav>
-
                 <div class="guide-body">
                     <section class="guide-block" id="guide-overview">
                         <h3 class="guide-block-title">ภาพรวมเกม</h3>
+                        <figure class="guide-figure is-banner">
+                            <img src="background.jpeg" alt="ภาพหมู่บ้านยุคหินในเกม Stone Age" loading="lazy">
+                            <figcaption>หมู่บ้านยุคหิน: ส่งคนงานออกเก็บทรัพยากร พัฒนาเครื่องมือ และเลี้ยงดูเผ่าเพื่อทำคะแนนสูงสุด</figcaption>
+                        </figure>
                         <p class="guide-text">
                             <strong>Stone Age</strong> เป็นเกมแนวจัดวางคนงาน (<em>Worker Placement</em>) ผสมการทอยเต๋า ผู้เล่นจะรับบทหัวหน้าเผ่าในยุคหิน ส่งคนงานออกไปเก็บทรัพยากร ล่าสัตว์ พัฒนาเครื่องมือ ขยายเผ่า สร้างอาคาร และสะสมการ์ดอารยธรรม เพื่อทำ<strong>คะแนนชัยชนะ (VP) สูงสุด</strong>เมื่อจบเกม
                         </p>
@@ -130,6 +162,10 @@
 
                     <section class="guide-block" id="guide-setup">
                         <h3 class="guide-block-title">การเตรียมเกม (Setup)</h3>
+                        <figure class="guide-figure">
+                            <img src="picture/guide-setup.jpg" alt="ตัวอย่างการจัดวางอุปกรณ์เกม Stone Age บนโต๊ะ" loading="lazy">
+                            <figcaption>อุปกรณ์หลัก: ถ้วยหนังและเต๋า 7 ลูก, กองไทล์อาคาร, การ์ดอารยธรรม 4 ใบ, กองทรัพยากร (ไม้/ดิน/หิน/ทอง), โทเค็นอาหาร และคนงานสีละ 5 ตัว</figcaption>
+                        </figure>
                         <ol class="guide-steps">
                             <li>วางกระดานหลักไว้กลางโต๊ะ พร้อม<strong>ลูกเต๋า 7 ลูก</strong>และถ้วยหนังไว้ใกล้มือ</li>
                             <li>จัดวางทรัพยากรตามช่องบนกระดาน: <strong>ไม้ 28 ชิ้น</strong> (ป่า) · <strong>ดิน 18 ชิ้น</strong> (บ่อดิน) · <strong>หิน 12 ชิ้น</strong> (เหมืองหิน) · <strong>ทอง 10 ชิ้น</strong> (แม่น้ำ)</li>
@@ -143,6 +179,10 @@
 
                     <section class="guide-block" id="guide-phases">
                         <h3 class="guide-block-title">ลำดับการเล่นในแต่ละรอบ (3 เฟส)</h3>
+                        <figure class="guide-figure">
+                            <img src="picture/guide-phases.jpg" alt="ภาพประกอบ 3 เฟสต่อรอบ: วางคนงาน ทอยเต๋าทำแอคชัน และเลี้ยงคนรอบกองไฟ" loading="lazy">
+                            <figcaption>ซ้าย: วางคนงาน · กลาง: ทอยเต๋าและทำแอคชัน · ขวา: เลี้ยงคนในเผ่า</figcaption>
+                        </figure>
                         <div class="guide-phase-grid">
                             <div class="guide-phase-card">
                                 <span class="guide-phase-num">Phase 1</span>
@@ -211,6 +251,10 @@
                                 <span class="guide-divisor-num">÷6</span>
                             </div>
                         </div>
+                        <figure class="guide-figure is-example">
+                            <img src="picture/guide-dice.jpg" alt="ตัวอย่างการทอยเต๋า 3 ลูกได้ 4, 4, 5 บวกเครื่องมือ 2 ใบ ได้หิน 3 ชิ้น" loading="lazy">
+                            <figcaption>ตัวอย่างจริง: ทอย 3 ลูกได้ 4 + 4 + 5 = 13 → ใช้เครื่องมือ +2 เป็น 15 → หาร 5 ได้หิน 3 ชิ้น</figcaption>
+                        </figure>
                         <p class="guide-example">
                             <strong>ตัวอย่าง:</strong> วางคนงาน 3 ตัวที่เหมืองหิน (÷5) ทอยได้ 4 + 4 + 5 = 13 แล้วใช้เครื่องมือ +2 เป็น 15 → 15 ÷ 5 = <strong>ได้หิน 3 ชิ้น</strong>
                         </p>
@@ -218,6 +262,10 @@
 
                     <section class="guide-block" id="guide-village">
                         <h3 class="guide-block-title">พื้นที่หมู่บ้าน, อาคาร และการ์ดอารยธรรม</h3>
+                        <figure class="guide-figure">
+                            <img src="picture/guide-village.jpg" alt="พื้นที่หมู่บ้านทั้ง 3 แห่ง: ช่างทำเครื่องมือ กระท่อม และไร่นา" loading="lazy">
+                            <figcaption>ซ้าย: ช่างทำเครื่องมือ (1 ตัว) · กลาง: กระท่อม (2 ตัว) · ขวา: ไร่นา (1 ตัว)</figcaption>
+                        </figure>
                         <div class="guide-two-col">
                             <div class="guide-panel">
                                 <h4>พื้นที่หมู่บ้าน (จำกัดจำนวนคนงานเป๊ะ)</h4>
@@ -241,6 +289,32 @@
 
                     <section class="guide-block" id="guide-feeding">
                         <h3 class="guide-block-title">การเลี้ยงคนในเผ่า (Feeding)</h3>
+                        <div class="guide-feeding-visual" aria-label="แผนภาพการจ่ายอาหารและใช้ทรัพยากรแทน">
+                            <div class="guide-feed-step">
+                                <img src="charactor.png" alt="ตัวคนงาน" class="guide-feed-meeple" loading="lazy">
+                                <span>คนงาน 1 ตัว</span>
+                            </div>
+                            <span class="guide-feed-op">=</span>
+                            <div class="guide-feed-step">
+                                <img src="picture/food.png" alt="อาหาร" loading="lazy">
+                                <span>อาหาร 1 หน่วย</span>
+                            </div>
+                            <span class="guide-feed-or">หรือแทนด้วย</span>
+                            <div class="guide-feed-step is-subs">
+                                <div class="guide-feed-subs-row">
+                                    <img src="picture/wood.png" alt="ไม้" loading="lazy">
+                                    <img src="picture/clay.png" alt="ดิน" loading="lazy">
+                                    <img src="picture/stone.png" alt="หิน" loading="lazy">
+                                    <img src="picture/gold.png" alt="ทอง" loading="lazy">
+                                </div>
+                                <span>ทรัพยากร 1 ชิ้น</span>
+                            </div>
+                            <span class="guide-feed-or">ถ้าไม่พอ/ไม่จ่าย</span>
+                            <div class="guide-feed-penalty">
+                                <strong>-10 VP</strong>
+                                <span>คงที่ต่อรอบ</span>
+                            </div>
+                        </div>
                         <div class="guide-formula">
                             อาหารที่ต้องจ่าย = จำนวนคนงานทั้งหมด − ระดับเกษตรกรรม (ขั้นต่ำ 0)
                         </div>
@@ -261,6 +335,10 @@
                             </ul>
                         </div>
 
+                        <figure class="guide-figure">
+                            <img src="picture/guide-scoring.jpg" alt="ตัวอย่างการ์ดอารยธรรมพื้นเขียว การ์ดพื้นสีทราย ทรัพยากรคงเหลือ และไทล์อาคารตอนจบเกม" loading="lazy">
+                            <figcaption>ซ้าย: การ์ดพื้นเขียว (Culture n²) · กลาง: การ์ดพื้นสีทราย (ตัวคูณอาชีพ) · ขวา: ทรัพยากรคงเหลือ (1 VP/ชิ้น) และไทล์อาคาร</figcaption>
+                        </figure>
                         <div class="guide-scoring-grid">
                             <div class="guide-score-card">
                                 <span class="guide-score-tag tag-green">การ์ดพื้นเขียว (Culture)</span>
@@ -311,8 +389,7 @@
                         </button>
                     </div>
                 </footer>
-            </div>
-        </article>
+        </div>
     </section>
 
     <section class="form setup-page" aria-label="Player setup">
@@ -412,6 +489,8 @@
                         id="character-model"
                         class="character-model"
                         src="charactor.glb"
+                        loading="eager"
+                        reveal="auto"
                         alt="Stone Age meeple character"
                         camera-controls
                         disable-zoom
