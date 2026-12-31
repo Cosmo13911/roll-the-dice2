@@ -38,6 +38,28 @@ const scoreContainer = document.querySelector('#score-container')
 const turnPointer = document.querySelector('#turn-pointer')
 const nextTurnBtn = document.querySelector('#next-turn-btn')
 const roundDisplay = document.querySelector('#round-display')
+const endGameBtn = document.querySelector('#end-game-btn')
+const endPage = document.querySelector('#end-page')
+const endConfetti = document.querySelector('#end-confetti')
+const endEyebrow = document.querySelector('#end-eyebrow')
+const endTitle = document.querySelector('#end-title')
+const endProgress = document.querySelector('#end-progress')
+const endStepView = document.querySelector('#end-step-view')
+const endHeroCard = document.querySelector('#end-hero-card')
+const endPlayersGrid = document.querySelector('#end-players-grid')
+const endPrevStepBtn = document.querySelector('#end-prev-step-btn')
+const endNextStepBtn = document.querySelector('#end-next-step-btn')
+const endNextStepLabel = document.querySelector('#end-next-step-label')
+const endPodiumView = document.querySelector('#end-podium-view')
+const endPodiumBanner = document.querySelector('#end-podium-banner')
+const endPodiumStage = document.querySelector('#end-podium-stage')
+const endPodiumAnalysis = document.querySelector('#end-podium-analysis')
+const endPodiumBreakdown = document.querySelector('#end-podium-breakdown')
+const endPodiumEditBtn = document.querySelector('#end-podium-edit-btn')
+const endPodiumContinueBtn = document.querySelector('#end-podium-continue-btn')
+const endPodiumContinueLabel = document.querySelector('#end-podium-continue-label')
+const endBackBtn = document.querySelector('#end-back-btn')
+const endNewGameBtn = document.querySelector('#end-new-game-btn')
 
 const setupStepLabel = document.querySelector('#setup-step-label')
 const setupDots = document.querySelectorAll('.setup-dot')
@@ -112,7 +134,7 @@ let isModelLoaded = false
     const gameBgUrl = 'background.jpeg'
     const externalBgUrl = 'https://www.yucata.de/netimages/games/StoneAge/spielplan.jpg'
 
-    loadAndReveal(gameBgUrl, '.game-bg')
+    loadAndReveal(gameBgUrl, '.game-bg, .end-bg')
     loadAndReveal(externalBgUrl, externalSel, () => {
         // Fallback to local background.jpeg if external spielplan.jpg is unreachable
         loadAndReveal(gameBgUrl, externalSel, null)
@@ -173,7 +195,7 @@ let orderCurrentTrackPos = 0
 let orderLastTickIdx = null
 let orderWinnerIdx = 0
 
-const VALID_ROUTES = ['/home', '/guide', '/start', '/order', '/game']
+const VALID_ROUTES = ['/home', '/guide', '/start', '/order', '/game', '/end']
 let currentActiveRoute = null
 let routeTransitionTimer = null
 let lastPointerOrigin = null
@@ -194,6 +216,7 @@ function getRouteSection(route) {
     if (route === '/guide') return guidePage
     if (route === '/start') return formContainer
     if (route === '/order') return orderPage
+    if (route === '/end') return endPage
     return gameContainer
 }
 
@@ -218,11 +241,12 @@ function clearTransitionClasses(el) {
 }
 
 function setBodyRouteClass(activeRoute) {
-    document.body.classList.remove('is-hero', 'is-guide', 'is-start', 'is-order', 'is-game')
+    document.body.classList.remove('is-hero', 'is-guide', 'is-start', 'is-order', 'is-game', 'is-end')
     if (activeRoute === '/home') document.body.classList.add('is-hero')
     else if (activeRoute === '/guide') document.body.classList.add('is-guide')
     else if (activeRoute === '/start') document.body.classList.add('is-start')
     else if (activeRoute === '/order') document.body.classList.add('is-order')
+    else if (activeRoute === '/end') document.body.classList.add('is-end')
     else document.body.classList.add('is-game')
     if (formContainer) {
         formContainer.inert = activeRoute !== '/start'
@@ -239,6 +263,7 @@ function applyRouteDOM(activeRoute) {
     clearTransitionClasses(formContainer)
     clearTransitionClasses(orderPage)
     clearTransitionClasses(gameContainer)
+    clearTransitionClasses(endPage)
 
     if (activeRoute !== '/home' && heroSection) {
         heroSection.classList.add('is-hidden')
@@ -254,6 +279,9 @@ function applyRouteDOM(activeRoute) {
     if (activeRoute === '/game' && hasStartedGame) {
         requestAnimationFrame(() => positionTurnPointer({ immediate: true }))
     }
+    if (activeRoute === '/end' && hasStartedGame) {
+        renderEndScoringPage()
+    }
 }
 
 function renderRoute(route, options = {}) {
@@ -267,7 +295,7 @@ function renderRoute(route, options = {}) {
         }
     }
 
-    if (activeRoute === '/game' && !hasStartedGame) {
+    if ((activeRoute === '/game' || activeRoute === '/end') && !hasStartedGame) {
         activeRoute = hasSetupPlayers ? '/order' : '/home'
         if (window.location.hash !== `#${activeRoute}`) {
             window.history.replaceState(null, '', `#${activeRoute}`)
@@ -300,6 +328,7 @@ function renderRoute(route, options = {}) {
     clearTransitionClasses(formContainer)
     clearTransitionClasses(orderPage)
     clearTransitionClasses(gameContainer)
+    clearTransitionClasses(endPage)
     if (heroSection) heroSection.classList.remove('is-hidden')
 
     setBodyRouteClass(activeRoute)
@@ -309,6 +338,9 @@ function renderRoute(route, options = {}) {
     }
     if (activeRoute === '/game' && hasStartedGame) {
         requestAnimationFrame(() => positionTurnPointer({ immediate: true }))
+    }
+    if (activeRoute === '/end' && hasStartedGame) {
+        renderEndScoringPage()
     }
 
     leavingEl.classList.add('is-reveal-under')
@@ -936,7 +968,12 @@ swatchButtons.forEach(btn => {
 
 prevPlayerBtn.addEventListener('click', () => {
     if (currentSetupIdx === 0) return
-    saveDraftNameOnly()
+    if (currentSetupIdx >= savedPlayerCount) {
+        // Leaving an uncommitted slot (e.g. Player 3 -> Back to Player 2): drop it completely
+        playersData[currentSetupIdx] = { name: '', color: '' }
+    } else {
+        saveDraftNameOnly()
+    }
     runSetupPageSlide('prev', () => {
         currentSetupIdx -= 1
         setupError.innerText = ''
@@ -1053,7 +1090,11 @@ function renderRoster() {
         chip.addEventListener('click', () => {
             if (i === currentSetupIdx) return
             const direction = i > currentSetupIdx ? 'next' : 'prev'
-            saveDraftNameOnly()
+            if (currentSetupIdx >= savedPlayerCount) {
+                playersData[currentSetupIdx] = { name: '', color: '' }
+            } else {
+                saveDraftNameOnly()
+            }
             runSetupPageSlide(direction, () => {
                 currentSetupIdx = i
                 setupError.innerText = ''
@@ -2047,6 +2088,906 @@ function advanceTurn() {
 
 if (nextTurnBtn) {
     nextTurnBtn.addEventListener('click', advanceTurn)
+}
+
+/* ===========================
+   End Game Step Wizard & Podium
+   =========================== */
+const END_CULTURE_IMAGES = [
+    { src: 'picture/culture-writing.jpg',  alt: 'Writing' },
+    { src: 'picture/culture-medicine.jpg', alt: 'Medicine' },
+    { src: 'picture/culture-pottery.jpg',  alt: 'Pottery' },
+    { src: 'picture/culture-art.jpg',      alt: 'Art' },
+    { src: 'picture/culture-music.jpg',    alt: 'Music' }
+]
+
+const END_STEPS = [
+    {
+        id: 'resources',
+        shortLabel: 'ทรัพยากร',
+        theme: 'is-amber',
+        tag: 'ทรัพยากรคงเหลือ · 1 VP / ชิ้น',
+        title: 'ไม้ / ดิน / หิน / ทอง ที่เหลืออยู่',
+        desc: 'นับจำนวนทรัพยากรที่เหลือทั้งหมดรวมกัน (อาหารไม่นับคะแนน)'
+    },
+    {
+        id: 'culture',
+        shortLabel: 'การ์ดเขียว',
+        theme: 'is-green',
+        tag: 'การ์ดพื้นเขียว · Culture (n²)',
+        title: 'นับสัญลักษณ์ไม่ซ้ำแล้วยกกำลังสอง',
+        desc: 'ชุดที่ 1 คิด n₁² และหากมีใบซ้ำให้นับเป็นชุดที่ 2 คิด n₂² เพิ่มเติม เช่น 5 ไม่ซ้ำ + 2 ซ้ำ = 29 VP'
+    },
+    {
+        id: 'farmers',
+        shortLabel: 'ชาวนา',
+        theme: 'is-sand',
+        tag: 'การ์ดพื้นสีทราย · Multipliers',
+        title: 'ชาวนา (Farmers)',
+        desc: 'นับจำนวนรูปชาวนาบนการ์ด แล้วคูณด้วยระดับเกษตรกรรมบนกระดาน',
+        img: 'picture/card-farmers.jpg',
+        key: 'farmers',
+        cardHint: 'จำนวนรูป',
+        multKey: 'farmLevel',
+        multHint: 'ระดับเกษตรกรรม',
+        maxMult: 10
+    },
+    {
+        id: 'tools',
+        shortLabel: 'เครื่องมือ',
+        theme: 'is-sand',
+        tag: 'การ์ดพื้นสีทราย · Multipliers',
+        title: 'คนทำเครื่องมือ (Tool Makers)',
+        desc: 'นับจำนวนรูปคนทำเครื่องมือบนการ์ด แล้วคูณด้วยผลรวมค่าเครื่องมือทั้งหมด',
+        img: 'picture/card-tools.jpg',
+        key: 'tools',
+        cardHint: 'จำนวนรูป',
+        multKey: 'toolTotal',
+        multHint: 'ค่าเครื่องมือรวม',
+        maxMult: 12
+    },
+    {
+        id: 'builders',
+        shortLabel: 'ก่อสร้าง',
+        theme: 'is-sand',
+        tag: 'การ์ดพื้นสีทราย · Multipliers',
+        title: 'ช่างก่อสร้าง (Hut Builders)',
+        desc: 'นับจำนวนรูปช่างก่อสร้างบนการ์ด แล้วคูณด้วยจำนวนไทล์อาคารที่สร้างได้',
+        img: 'picture/card-builders.jpg',
+        key: 'builders',
+        cardHint: 'จำนวนรูป',
+        multKey: 'hutCount',
+        multHint: 'จำนวนอาคาร',
+        maxMult: 28
+    },
+    {
+        id: 'shamans',
+        shortLabel: 'หมอผี',
+        theme: 'is-sand',
+        tag: 'การ์ดพื้นสีทราย · Multipliers',
+        title: 'หมอผี (Shamans)',
+        desc: 'นับจำนวนรูปหมอผีบนการ์ด แล้วคูณด้วยจำนวนคนงานทั้งหมดของเผ่า',
+        img: 'picture/card-shamans.jpg',
+        key: 'shamans',
+        cardHint: 'จำนวนรูป',
+        multKey: 'workerCount',
+        multHint: 'จำนวนคนงาน',
+        maxMult: 10
+    }
+]
+
+let endScoresState = []
+let endCurrentStep = 0
+let endViewMode = 'step' // 'step' | 'podium'
+let endCountRaf = null
+
+function createEmptyEndScore() {
+    return {
+        culture1: 0,
+        culture2: 0,
+        farmers: 0,
+        farmLevel: 0,
+        tools: 0,
+        toolTotal: 0,
+        builders: 0,
+        hutCount: 0,
+        shamans: 0,
+        workerCount: 0,
+        resources: 0
+    }
+}
+
+function ensureEndScoresState() {
+    while (endScoresState.length < activePlayers.length) {
+        endScoresState.push(createEmptyEndScore())
+    }
+    endScoresState.length = activePlayers.length
+}
+
+function getPlayerBaseScore(idx) {
+    if (idx === 0) return scorePlayer1
+    if (idx === 1) return scorePlayer2
+    if (idx === 2) return scorePlayer3
+    return scorePlayer4
+}
+
+function getStepPointsForPlayer(idx, stepId) {
+    const s = endScoresState[idx] || createEmptyEndScore()
+    if (stepId === 'culture') return s.culture1 * s.culture1 + s.culture2 * s.culture2
+    if (stepId === 'farmers') return s.farmers * s.farmLevel
+    if (stepId === 'tools') return s.tools * s.toolTotal
+    if (stepId === 'builders') return s.builders * s.hutCount
+    if (stepId === 'shamans') return s.shamans * s.workerCount
+    if (stepId === 'resources') return s.resources
+    return 0
+}
+
+function computePlayerFinalScore(idx) {
+    const s = endScoresState[idx] || createEmptyEndScore()
+    const base = getPlayerBaseScore(idx)
+    const green = getStepPointsForPlayer(idx, 'culture')
+    const farmersPts = getStepPointsForPlayer(idx, 'farmers')
+    const toolsPts = getStepPointsForPlayer(idx, 'tools')
+    const buildersPts = getStepPointsForPlayer(idx, 'builders')
+    const shamansPts = getStepPointsForPlayer(idx, 'shamans')
+    const sand = farmersPts + toolsPts + buildersPts + shamansPts
+    const resources = getStepPointsForPlayer(idx, 'resources')
+    const total = base + green + sand + resources
+    const tieBreaker = s.farmLevel + s.toolTotal + s.workerCount
+    return { base, green, sand, resources, total, tieBreaker, farmersPts, toolsPts, buildersPts, shamansPts }
+}
+
+function computeTotalsUpToStep(idx, maxStepIdx) {
+    let total = getPlayerBaseScore(idx)
+    for (let i = 0; i <= maxStepIdx; i++) {
+        if (END_STEPS[i]) {
+            total += getStepPointsForPlayer(idx, END_STEPS[i].id)
+        }
+    }
+    return total
+}
+
+function computeTieBreakerUpToStep(idx, maxStepIdx) {
+    const s = endScoresState[idx] || createEmptyEndScore()
+    let tb = 0
+    for (let i = 0; i <= maxStepIdx; i++) {
+        const id = END_STEPS[i]?.id
+        if (id === 'farmers') tb += s.farmLevel
+        else if (id === 'tools') tb += s.toolTotal
+        else if (id === 'shamans') tb += s.workerCount
+    }
+    return tb
+}
+
+function getRankedAtStep(maxStepIdx) {
+    const isFinal = maxStepIdx === END_STEPS.length - 1
+    const list = activePlayers.map((p, idx) => {
+        const prevTotal = maxStepIdx >= 0 ? computeTotalsUpToStep(idx, maxStepIdx - 1) : getPlayerBaseScore(idx)
+        const total = maxStepIdx >= 0 ? computeTotalsUpToStep(idx, maxStepIdx) : getPlayerBaseScore(idx)
+        const gain = total - prevTotal
+        const tieBreaker = maxStepIdx >= 0 ? computeTieBreakerUpToStep(idx, maxStepIdx) : 0
+        return { idx, name: p.name, color: p.color, prevTotal, total, gain, tieBreaker }
+    })
+    // Intermediate podiums break VP ties by initial turn order; final podium uses official Tie-Breaker first.
+    list.sort((a, b) => (b.total - a.total) || (isFinal ? b.tieBreaker - a.tieBreaker : 0) || (a.idx - b.idx))
+    return list.map((item, i) => ({ ...item, rank: i + 1 }))
+}
+
+function stopEndPodiumEffects() {
+    if (endCountRaf !== null) {
+        cancelAnimationFrame(endCountRaf)
+        endCountRaf = null
+    }
+    if (endConfetti) {
+        endConfetti.innerHTML = ''
+    }
+}
+
+function playPodiumFanfare(isFinal = false, isOvertake = false) {
+    const ctx = unlockOrderAudio()
+    if (!ctx || ctx.state !== 'running') return
+    try {
+        const t = ctx.currentTime
+        const notes = isFinal
+            ? [
+                { f: 523.25, d: 0.00, dur: 0.28, v: 0.16 },
+                { f: 659.25, d: 0.10, dur: 0.28, v: 0.16 },
+                { f: 783.99, d: 0.20, dur: 0.34, v: 0.18 },
+                { f: 1046.5, d: 0.32, dur: 0.75, v: 0.22 }
+            ]
+            : isOvertake
+                ? [
+                    { f: 440.00, d: 0.00, dur: 0.22, v: 0.15 },
+                    { f: 554.37, d: 0.09, dur: 0.24, v: 0.16 },
+                    { f: 659.25, d: 0.18, dur: 0.28, v: 0.17 },
+                    { f: 880.00, d: 0.28, dur: 0.52, v: 0.20 }
+                ]
+                : [
+                    { f: 523.25, d: 0.00, dur: 0.26, v: 0.13 },
+                    { f: 659.25, d: 0.09, dur: 0.42, v: 0.16 }
+                ]
+        notes.forEach(({ f, d, dur, v }) => {
+            const osc = ctx.createOscillator()
+            const gain = ctx.createGain()
+            osc.type = 'triangle'
+            osc.frequency.setValueAtTime(f, t + d)
+            gain.gain.setValueAtTime(0.001, t + d)
+            gain.gain.linearRampToValueAtTime(v, t + d + 0.012)
+            gain.gain.exponentialRampToValueAtTime(0.001, t + d + dur)
+            osc.connect(gain)
+            gain.connect(ctx.destination)
+            osc.start(t + d)
+            osc.stop(t + d + dur + 0.02)
+        })
+    } catch {}
+}
+
+function launchEndConfetti() {
+    if (!endConfetti) return
+    endConfetti.innerHTML = ''
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    const colors = ['#f7c57c', '#e09132', '#e05246', '#4d8fe8', '#e8c443', '#4aa86b', '#fff5dc']
+    for (let i = 0; i < 48; i++) {
+        const piece = document.createElement('span')
+        piece.className = 'end-confetti-piece'
+        piece.style.left = `${Math.random() * 100}%`
+        piece.style.backgroundColor = colors[i % colors.length]
+        piece.style.setProperty('--dur', `${(2.2 + Math.random() * 1.8).toFixed(2)}s`)
+        piece.style.setProperty('--delay', `${(Math.random() * 0.65).toFixed(2)}s`)
+        piece.style.setProperty('--drift', `${Math.round((Math.random() - 0.5) * 140)}px`)
+        piece.style.setProperty('--spin', `${Math.round(360 + Math.random() * 540)}deg`)
+        endConfetti.appendChild(piece)
+    }
+}
+
+function buildStepperHTML(playerIdx, field, value, hint, max = 99) {
+    return `
+        <div class="end-stepper-group">
+            <div class="end-stepper">
+                <button type="button" class="end-step-btn" data-player="${playerIdx}" data-field="${field}" data-delta="-1" data-max="${max}" aria-label="Decrease ${field}">−</button>
+                <input type="text" inputmode="numeric" class="end-step-input" data-player="${playerIdx}" data-field="${field}" data-max="${max}" value="${value}" aria-label="${hint}">
+                <button type="button" class="end-step-btn" data-player="${playerIdx}" data-field="${field}" data-delta="1" data-max="${max}" aria-label="Increase ${field}">+</button>
+            </div>
+            <span class="end-stepper-hint">${hint}</span>
+        </div>
+    `
+}
+
+function renderEndProgress() {
+    if (!endProgress) return
+    endProgress.innerHTML = ''
+    END_STEPS.forEach((st, i) => {
+        const pill = document.createElement('button')
+        pill.type = 'button'
+        pill.className = 'end-prog-pill'
+        if (i < endCurrentStep || (endViewMode === 'podium' && i === endCurrentStep)) {
+            pill.classList.add('is-done')
+        }
+        if (i === endCurrentStep) {
+            pill.classList.add('is-current')
+        }
+        pill.innerHTML = `<span class="end-prog-num">${i + 1}</span><span>${st.shortLabel}</span>`
+        pill.addEventListener('click', () => {
+            stopEndPodiumEffects()
+            endCurrentStep = i
+            endViewMode = 'step'
+            renderEndScoringPage()
+        })
+        endProgress.appendChild(pill)
+    })
+}
+
+function updateStepCardFormula(playerIdx) {
+    if (!endPlayersGrid) return
+    const card = endPlayersGrid.querySelector(`.end-pcard[data-player="${playerIdx}"]`)
+    if (!card) return
+    const step = END_STEPS[endCurrentStep]
+    const s = endScoresState[playerIdx]
+    const pts = getStepPointsForPlayer(playerIdx, step.id)
+    const gainEl = card.querySelector('.end-pcard-gain')
+    if (gainEl) gainEl.innerText = `+${pts} VP`
+    const formulaEl = card.querySelector('.end-pcard-formula')
+    if (!formulaEl) return
+    if (step.id === 'culture') {
+        const parts = []
+        if (s.culture1 > 0) parts.push(`${s.culture1}² (${s.culture1 * s.culture1})`)
+        if (s.culture2 > 0) parts.push(`${s.culture2}² (${s.culture2 * s.culture2})`)
+        formulaEl.innerText = parts.length ? `${parts.join(' + ')} = ${pts} VP` : `รวมสะสมตอนนี้: ${computeTotalsUpToStep(playerIdx, endCurrentStep)} VP`
+    } else if (step.id === 'resources') {
+        formulaEl.innerText = `${s.resources} × 1 = ${pts} VP · สะสม ${computeTotalsUpToStep(playerIdx, endCurrentStep)} VP`
+    } else {
+        formulaEl.innerText = `${s[step.key]} × ${s[step.multKey]} = ${pts} VP · สะสม ${computeTotalsUpToStep(playerIdx, endCurrentStep)} VP`
+    }
+}
+
+function renderEndStepView() {
+    stopEndPodiumEffects()
+    const step = END_STEPS[endCurrentStep]
+    if (endEyebrow) endEyebrow.innerText = `Official Scoring · ขั้นตอนที่ ${endCurrentStep + 1} / ${END_STEPS.length}`
+    if (endTitle) endTitle.innerText = step.title
+    if (endStepView) endStepView.hidden = false
+    if (endPodiumView) endPodiumView.hidden = true
+
+    if (endHeroCard) {
+        endHeroCard.className = `end-hero-card ${step.theme}`
+        let artHTML = ''
+        if (step.id === 'culture') {
+            artHTML = `<div class="end-hero-culture">${END_CULTURE_IMAGES.map(c => `<img src="${c.src}" alt="${c.alt}">`).join('')}</div>`
+        } else if (step.id === 'resources') {
+            artHTML = `<div class="end-hero-resources">
+                <img src="picture/wood.png" alt="Wood">
+                <img src="picture/clay.png" alt="Clay">
+                <img src="picture/stone.png" alt="Stone">
+                <img src="picture/gold.png" alt="Gold">
+            </div>`
+        } else {
+            artHTML = `<img class="end-hero-art" src="${step.img}" alt="${step.title}">`
+        }
+        endHeroCard.innerHTML = `
+            ${artHTML}
+            <div class="end-hero-info">
+                <span class="end-hero-tag">${step.tag}</span>
+                <h2 class="end-hero-name">${step.title}</h2>
+                <p class="end-hero-desc">${step.desc}</p>
+            </div>
+        `
+    }
+
+    if (endPlayersGrid) {
+        endPlayersGrid.innerHTML = ''
+        activePlayers.forEach((p, idx) => {
+            const s = endScoresState[idx]
+            const card = document.createElement('article')
+            card.className = 'end-pcard'
+            card.dataset.player = String(idx)
+            card.dataset.color = p.color
+
+            let controlsHTML = ''
+            if (step.id === 'culture') {
+                controlsHTML = `
+                    ${buildStepperHTML(idx, 'culture1', s.culture1, 'ชุดที่ 1 (ไม่ซ้ำ)', 8)}
+                    <span class="end-mult-times">+</span>
+                    ${buildStepperHTML(idx, 'culture2', s.culture2, 'ชุดที่ 2 (ซ้ำ)', 8)}
+                `
+            } else if (step.id === 'resources') {
+                controlsHTML = buildStepperHTML(idx, 'resources', s.resources, 'จำนวนชิ้น (ไม่รวมอาหาร)', 99)
+            } else {
+                controlsHTML = `
+                    ${buildStepperHTML(idx, step.key, s[step.key], step.cardHint, 12)}
+                    <span class="end-mult-times">×</span>
+                    ${buildStepperHTML(idx, step.multKey, s[step.multKey], step.multHint, step.maxMult)}
+                `
+            }
+
+            card.innerHTML = `
+                <div class="end-pcard-head">
+                    <div class="end-pcard-player">
+                        <span class="end-card-dot"></span>
+                        <span class="end-pcard-name">${p.name.replace(/</g, '&lt;')}</span>
+                    </div>
+                    <span class="end-pcard-gain">+${getStepPointsForPlayer(idx, step.id)} VP</span>
+                </div>
+                <div class="end-pcard-controls">${controlsHTML}</div>
+                <div class="end-pcard-formula"></div>
+            `
+            endPlayersGrid.appendChild(card)
+            updateStepCardFormula(idx)
+        })
+    }
+
+    if (endPrevStepBtn) {
+        endPrevStepBtn.disabled = endCurrentStep === 0
+    }
+    if (endNextStepLabel) {
+        endNextStepLabel.innerText = endCurrentStep === END_STEPS.length - 1
+            ? 'ดูผู้ชนะบนโพเดียม'
+            : 'ต่อไป · ดูอันดับ'
+    }
+}
+
+function getPodiumVisualOrder(ranked) {
+    if (ranked.length === 2) {
+        return [
+            { item: ranked[0], height: 192, delay: 260 },
+            { item: ranked[1], height: 136, delay: 80 }
+        ]
+    }
+    if (ranked.length === 3) {
+        return [
+            { item: ranked[1], height: 146, delay: 180 },
+            { item: ranked[0], height: 198, delay: 360 },
+            { item: ranked[2], height: 116, delay: 60 }
+        ]
+    }
+    return [
+        { item: ranked[1], height: 152, delay: 220 },
+        { item: ranked[0], height: 204, delay: 400 },
+        { item: ranked[2], height: 126, delay: 120 },
+        { item: ranked[3], height: 106, delay: 20 }
+    ]
+}
+
+const END_ICONS = {
+    trophy: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>`,
+    flame: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg>`,
+    crown: `<svg viewBox="0 0 24 24" fill="currentColor" stroke="#fff3c9" stroke-width="1.2" stroke-linejoin="round" aria-hidden="true"><path d="M3 18L2 7l5.5 4.2L12 4l4.5 7.2L22 7l-1 11H3z"/><rect x="3" y="19.2" width="18" height="2" rx="1" fill="currentColor"/></svg>`,
+    scale: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="m2 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="M7 21h10"/><path d="M12 3v18"/><path d="M3 7h2c2 0 5-1 7-2 2 1 5 2 7 2h2"/></svg>`,
+    equal: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="5" x2="19" y1="9" y2="9"/><line x1="5" x2="19" y1="15" y2="15"/></svg>`,
+    trendingUp: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></svg>`,
+    swords: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="14.5 17.5 3 6 3 3 6 3 17.5 14.5"/><line x1="13" x2="19" y1="19" y2="13"/><line x1="16" x2="20" y1="16" y2="20"/><line x1="19" x2="21" y1="21" y2="19"/><polyline points="14.5 6.5 18 3 21 3 21 6 17.5 9.5"/><line x1="5" x2="9" y1="14" y2="18"/><line x1="7" x2="4" y1="17" y2="20"/><line x1="3" x2="5" y1="19" y2="21"/></svg>`,
+    chart: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" x2="18" y1="20" y2="10"/><line x1="12" x2="12" y1="20" y2="4"/><line x1="6" x2="6" y1="20" y2="14"/></svg>`
+}
+
+function buildEndGameAnalysisHTML(ranked) {
+    if (!ranked || ranked.length < 2) return ''
+    const winner = ranked[0]
+    const runnerUp = ranked[1]
+    const wScores = computePlayerFinalScore(winner.idx)
+    const rScores = computePlayerFinalScore(runnerUp.idx)
+    const wColor = COLOR_META[winner.color]?.hex || '#e09132'
+    const esc = (str) => String(str).replace(/</g, '&lt;')
+
+    const cats = [
+        { key: 'base',       label: 'คะแนนระหว่างเกม' },
+        { key: 'green',      label: 'การ์ดพื้นเขียว (n²)' },
+        { key: 'farmersPts', label: 'ชาวนา' },
+        { key: 'toolsPts',   label: 'เครื่องมือ' },
+        { key: 'buildersPts',label: 'ก่อสร้าง' },
+        { key: 'shamansPts', label: 'หมอผี' },
+        { key: 'resources',  label: 'ทรัพยากรคงเหลือ' }
+    ]
+
+    const catDiffs = cats.map(c => ({
+        ...c,
+        wVal: wScores[c.key],
+        rVal: rScores[c.key],
+        diff: wScores[c.key] - rScores[c.key]
+    }))
+
+    const sortedByGain = [...catDiffs].sort((a, b) => b.diff - a.diff)
+    const topGain = sortedByGain[0]
+    const topLoss = [...catDiffs].sort((a, b) => a.diff - b.diff)[0]
+    const winnerBest = cats
+        .map(c => ({ label: c.label, val: wScores[c.key] }))
+        .sort((a, b) => b.val - a.val)[0]
+
+    const margin = winner.total - runnerUp.total
+    const isExactTie = margin === 0 && winner.tieBreaker === runnerUp.tieBreaker
+    const isTieBreakWin = margin === 0 && winner.tieBreaker > runnerUp.tieBreaker
+
+    let marginBadge = `ชนะห่าง ${margin} VP`
+    if (isExactTie) marginBadge = `ตัดสินจากลำดับเริ่มเล่น (${winner.total} VP)`
+    else if (isTieBreakWin) marginBadge = `ชนะด้วย Tie-Breaker (${winner.tieBreaker} vs ${runnerUp.tieBreaker})`
+    else if (margin <= 5) marginBadge = `เฉือนชนะสูสี +${margin} VP`
+    else if (margin >= 20) marginBadge = `ชนะขาดลอย +${margin} VP`
+
+    const bullets = []
+    if (isTieBreakWin) {
+        const ws = endScoresState[winner.idx] || createEmptyEndScore()
+        const rs = endScoresState[runnerUp.idx] || createEmptyEndScore()
+        bullets.push(`
+            <div class="end-analysis-item" style="--a-accent:${wColor}">
+                <span class="end-analysis-icon">${END_ICONS.scale}</span>
+                <span class="end-analysis-text"><strong>${esc(winner.name)}</strong> และ <strong>${esc(runnerUp.name)}</strong> จบเท่ากันที่ <strong>${winner.total} VP</strong> แต่ ${esc(winner.name)} ชนะจาก Tie-Breaker (<span class="end-analysis-pos">เกษตร ${ws.farmLevel} + เครื่องมือ ${ws.toolTotal} + คนงาน ${ws.workerCount} = ${winner.tieBreaker}</span> vs ${rs.farmLevel} + ${rs.toolTotal} + ${rs.workerCount} = ${runnerUp.tieBreaker})</span>
+            </div>
+        `)
+    } else if (isExactTie) {
+        bullets.push(`
+            <div class="end-analysis-item" style="--a-accent:${wColor}">
+                <span class="end-analysis-icon">${END_ICONS.equal}</span>
+                <span class="end-analysis-text"><strong>${esc(winner.name)}</strong> และ <strong>${esc(runnerUp.name)}</strong> เท่ากันทั้งคะแนนรวม (<strong>${winner.total} VP</strong>) และ Tie-Breaker (<strong>${winner.tieBreaker}</strong>) จึงเรียงจากลำดับการเริ่มเล่นตอนแรกสุด (ลำดับที่ ${winner.idx + 1} ก่อนลำดับที่ ${runnerUp.idx + 1})</span>
+            </div>
+        `)
+    } else if (topGain && topGain.diff > 0) {
+        bullets.push(`
+            <div class="end-analysis-item" style="--a-accent:${wColor}">
+                <span class="end-analysis-icon">${END_ICONS.trendingUp}</span>
+                <span class="end-analysis-text"><strong>จุดตัดสินเกม:</strong> เทียบกับ <strong>${esc(runnerUp.name)}</strong> (${runnerUp.total} VP), <strong>${esc(winner.name)}</strong> ชนะขาดที่สุดที่หมวด <strong>${topGain.label}</strong> (<span class="end-analysis-pos">+${topGain.diff} VP</span> · ${topGain.wVal} vs ${topGain.rVal})</span>
+            </div>
+        `)
+    }
+
+    if (winnerBest && winnerBest.val > 0) {
+        bullets.push(`
+            <div class="end-analysis-item" style="--a-accent:${wColor}">
+                <span class="end-analysis-icon">${END_ICONS.trophy}</span>
+                <span class="end-analysis-text"><strong>จุดแข็งของ ${esc(winner.name)}:</strong> ทำแต้มสูงสุดจากหมวด <strong>${winnerBest.label}</strong> (<strong>${winnerBest.val} VP</strong>)</span>
+            </div>
+        `)
+    }
+
+    if (topLoss && topLoss.diff < 0) {
+        const rColor = COLOR_META[runnerUp.color]?.hex || '#4d8fe8'
+        bullets.push(`
+            <div class="end-analysis-item" style="--a-accent:${rColor}">
+                <span class="end-analysis-icon">${END_ICONS.swords}</span>
+                <span class="end-analysis-text"><strong>${esc(runnerUp.name)}</strong> เหนือกว่าในหมวด <strong>${topLoss.label}</strong> (<span class="end-analysis-pos">+${Math.abs(topLoss.diff)} VP</span> · ${topLoss.rVal} vs ${topLoss.wVal}) แต่ยังไม่พอแซง</span>
+            </div>
+        `)
+    }
+
+    const otherPlayersHTML = ranked.slice(1).map(p => {
+        const pScores = computePlayerFinalScore(p.idx)
+        const pColor = COLOR_META[p.color]?.hex || '#e09132'
+        const gap = winner.total - p.total
+        const diffsVsWinner = cats
+            .map(c => ({ label: c.label, diff: pScores[c.key] - wScores[c.key], val: pScores[c.key], wVal: wScores[c.key] }))
+        const worst = [...diffsVsWinner].sort((a, b) => a.diff - b.diff)[0]
+        const bestOwn = [...diffsVsWinner].sort((a, b) => b.val - a.val)[0]
+
+        const gapText = gap === 0
+            ? (p.tieBreaker === winner.tieBreaker
+                ? `แพ้ลำดับเริ่มเล่น (#${p.idx + 1} vs #${winner.idx + 1})`
+                : `แพ้ Tie-Breaker (${p.tieBreaker} vs ${winner.tieBreaker})`)
+            : `<span class="end-analysis-neg">-${gap} VP</span>`
+
+        const deficitLine = worst && worst.diff < 0
+            ? `ตามมากสุดที่ <strong>${worst.label}</strong> (<span class="end-analysis-neg">${worst.diff} VP</span> · ${worst.val} vs ${worst.wVal})`
+            : `คะแนนแต่ละหมวดใกล้เคียงผู้ชนะมาก`
+
+        const strengthLine = bestOwn && bestOwn.val > 0
+            ? `จุดแข็ง: <strong>${bestOwn.label}</strong> (${bestOwn.val} VP)`
+            : ''
+
+        return `
+            <div class="end-analysis-pcard" style="--ap-accent:${pColor}">
+                <div class="end-analysis-phead">
+                    <span>#${p.rank} ${esc(p.name)}</span>
+                    <span>${gapText}</span>
+                </div>
+                <div>${deficitLine}</div>
+                ${strengthLine ? `<div>${strengthLine}</div>` : ''}
+            </div>
+        `
+    }).join('')
+
+    return `
+        <div class="end-analysis-head">
+            <h3 class="end-analysis-title">${END_ICONS.chart}<span>วิเคราะห์ผลแพ้-ชนะ</span></h3>
+            <span class="end-analysis-margin">${marginBadge}</span>
+        </div>
+        <div class="end-analysis-list">${bullets.join('')}</div>
+        <div class="end-analysis-players">${otherPlayersHTML}</div>
+    `
+}
+
+function renderEndPodiumView() {
+    stopEndPodiumEffects()
+    const step = END_STEPS[endCurrentStep]
+    const isFinal = endCurrentStep === END_STEPS.length - 1
+    const prevRanked = getRankedAtStep(endCurrentStep - 1)
+    const ranked = getRankedAtStep(endCurrentStep)
+    const leader = ranked[0]
+    const runnerUp = ranked[1]
+    const isOrderTieWin = !!runnerUp && leader.total === runnerUp.total && leader.tieBreaker === runnerUp.tieBreaker
+    const isOvertake = prevRanked.length > 0 && prevRanked[0].idx !== leader.idx
+
+    if (endStepView) endStepView.hidden = true
+    if (endPodiumView) endPodiumView.hidden = false
+    if (endEyebrow) {
+        endEyebrow.innerText = isFinal
+            ? 'Grand Finale · สรุปผลการแข่งขัน'
+            : `อันดับล่าสุดหลังนับ ${step.shortLabel} (${endCurrentStep + 1} / ${END_STEPS.length})`
+    }
+    if (endTitle) {
+        endTitle.innerText = isFinal ? 'แท่นประกาศผู้ชนะ' : `สรุปอันดับ · ${step.shortLabel}`
+    }
+
+    if (endPodiumBanner) {
+        if (isFinal) {
+            const headline = `${leader.name} คว้าชัยชนะ!`
+            const sub = isOrderTieWin
+                ? `คะแนนรวม ${leader.total} VP · Tie-Breaker ${leader.tieBreaker} · ตัดสินจากลำดับเริ่มเล่น`
+                : `คะแนนรวม ${leader.total} VP · Tie-Breaker ${leader.tieBreaker}`
+            endPodiumBanner.hidden = false
+            endPodiumBanner.innerHTML = `
+                <span class="end-podium-kicker is-champion">${END_ICONS.trophy}<span>CHAMPION</span></span>
+                <h2 class="end-podium-headline">${headline}</h2>
+                <p class="end-podium-sub">${sub}</p>
+            `
+        } else if (isOvertake) {
+            endPodiumBanner.hidden = false
+            endPodiumBanner.innerHTML = `
+                <span class="end-podium-kicker is-overtake">${END_ICONS.flame}<span>แซงขึ้นอันดับ 1!</span></span>
+                <h2 class="end-podium-headline">${leader.name} ขึ้นนำด้วย ${leader.total} VP</h2>
+            `
+        } else {
+            endPodiumBanner.hidden = true
+            endPodiumBanner.innerHTML = ''
+        }
+    }
+
+    const scoreNodes = []
+    if (endPodiumStage) {
+        endPodiumStage.innerHTML = ''
+        const visualSlots = getPodiumVisualOrder(ranked)
+        visualSlots.forEach(({ item, height, delay }) => {
+            const col = document.createElement('div')
+            col.className = 'end-podium-col'
+            if (item.rank === 1) col.classList.add('is-first')
+            const meta = COLOR_META[item.color]
+            col.style.setProperty('--p-accent', meta ? meta.hex : '#e09132')
+            col.style.setProperty('--p-height', `${height}px`)
+            col.style.setProperty('--p-delay', `${delay}ms`)
+
+            const filter = meta
+                ? `${meta.filter} drop-shadow(0 12px 18px rgba(0,0,0,0.55))`
+                : 'drop-shadow(0 12px 18px rgba(0,0,0,0.55))'
+            const crownHTML = item.rank === 1 ? `<span class="end-podium-crown" aria-hidden="true">${END_ICONS.crown}</span>` : ''
+            const gainHTML = item.gain > 0 ? `<span class="end-podium-gain">+${item.gain} VP</span>` : ''
+
+            col.innerHTML = `
+                ${gainHTML}
+                ${crownHTML}
+                <img class="end-podium-meeple" src="charactor.png" alt="${item.name.replace(/</g, '&lt;')}" style="filter:${filter}">
+                <div class="end-podium-block">
+                    <span class="end-podium-rank">#${item.rank}</span>
+                    <span class="end-podium-name">${item.name.replace(/</g, '&lt;')}</span>
+                    <div class="end-podium-score"><em style="font-style:normal">${item.prevTotal}</em><small>VP</small></div>
+                </div>
+            `
+            endPodiumStage.appendChild(col)
+            scoreNodes.push({
+                el: col.querySelector('.end-podium-score em'),
+                from: item.prevTotal,
+                to: item.total
+            })
+        })
+    }
+
+    // Animate score count-up for excitement
+    const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    if (prefersReduced) {
+        scoreNodes.forEach(n => { n.el.innerText = String(n.to) })
+    } else {
+        const startTime = performance.now()
+        const dur = 880
+        function tick(now) {
+            const p = Math.min((now - startTime) / dur, 1)
+            const eased = 1 - Math.pow(1 - p, 3)
+            scoreNodes.forEach(n => {
+                n.el.innerText = String(Math.round(n.from + (n.to - n.from) * eased))
+            })
+            if (p < 1) {
+                endCountRaf = requestAnimationFrame(tick)
+            } else {
+                endCountRaf = null
+            }
+        }
+        endCountRaf = requestAnimationFrame(tick)
+    }
+
+    // Post-game win/loss analysis
+    if (endPodiumAnalysis) {
+        endPodiumAnalysis.hidden = !isFinal
+        if (isFinal) {
+            endPodiumAnalysis.innerHTML = buildEndGameAnalysisHTML(ranked)
+        } else {
+            endPodiumAnalysis.innerHTML = ''
+        }
+    }
+
+    // Final full breakdown cards
+    if (endPodiumBreakdown) {
+        endPodiumBreakdown.hidden = !isFinal
+        if (isFinal) {
+            endPodiumBreakdown.innerHTML = ranked.map(item => {
+                const r = computePlayerFinalScore(item.idx)
+                const accent = COLOR_META[item.color]?.hex || '#e09132'
+                return `
+                    <div class="end-break-card" style="--b-accent:${accent}">
+                        <div class="end-break-head">
+                            <span>#${item.rank} ${item.name.replace(/</g, '&lt;')}</span>
+                            <span>${r.total} VP</span>
+                        </div>
+                        <div class="end-break-row"><span>ระหว่างเกม</span><span>${r.base}</span></div>
+                        <div class="end-break-row"><span>การ์ดเขียว (n²)</span><span>+${r.green}</span></div>
+                        <div class="end-break-row"><span>ชาวนา</span><span>+${r.farmersPts}</span></div>
+                        <div class="end-break-row"><span>เครื่องมือ</span><span>+${r.toolsPts}</span></div>
+                        <div class="end-break-row"><span>ก่อสร้าง</span><span>+${r.buildersPts}</span></div>
+                        <div class="end-break-row"><span>หมอผี</span><span>+${r.shamansPts}</span></div>
+                        <div class="end-break-row"><span>ทรัพยากรคงเหลือ</span><span>+${r.resources}</span></div>
+                        <div class="end-break-row end-break-tb"><span>Tie-Breaker</span><span>${r.tieBreaker}</span></div>
+                    </div>
+                `
+            }).join('')
+        }
+    }
+
+    if (endPodiumContinueBtn) {
+        endPodiumContinueBtn.hidden = isFinal
+    }
+    if (endPodiumContinueLabel && !isFinal) {
+        endPodiumContinueLabel.innerText = `ต่อไป: ${END_STEPS[endCurrentStep + 1].shortLabel}`
+    }
+    if (endNewGameBtn) {
+        endNewGameBtn.hidden = !isFinal
+    }
+
+    unlockOrderAudio()
+    playPodiumFanfare(isFinal, isOvertake)
+    if (isFinal) {
+        launchEndConfetti()
+        showToast(isOrderTieWin
+            ? `ผู้ชนะ: ${leader.name} (${leader.total} VP · ลำดับเริ่มเล่น)`
+            : `ผู้ชนะ: ${leader.name} (${leader.total} VP)`,
+            { color: leader.color, duration: 4200 }
+        )
+    } else if (isOvertake) {
+        showToast(`${leader.name} แซงขึ้นอันดับ 1 (${leader.total} VP)`, { color: leader.color, duration: 3000 })
+    } else {
+        showToast(`อันดับ 1: ${leader.name} (${leader.total} VP)`, { color: leader.color, duration: 2400 })
+    }
+}
+
+function renderEndScoringPage() {
+    ensureEndScoresState()
+    renderEndProgress()
+    if (endViewMode === 'podium') {
+        renderEndPodiumView()
+    } else {
+        renderEndStepView()
+    }
+}
+
+function setEndScoreField(playerIdx, field, rawVal, max = 99) {
+    ensureEndScoresState()
+    const num = Math.max(0, Math.min(max, Math.floor(Number(rawVal) || 0)))
+    endScoresState[playerIdx][field] = num
+    const input = endPlayersGrid?.querySelector(`.end-step-input[data-player="${playerIdx}"][data-field="${field}"]`)
+    if (input && input.value !== String(num)) {
+        input.value = String(num)
+    }
+    updateStepCardFormula(playerIdx)
+}
+
+if (endPlayersGrid) {
+    endPlayersGrid.addEventListener('click', (e) => {
+        const btn = e.target.closest('.end-step-btn')
+        if (!btn) return
+        const playerIdx = Number(btn.dataset.player)
+        const field = btn.dataset.field
+        const delta = Number(btn.dataset.delta)
+        const max = Number(btn.dataset.max) || 99
+        ensureEndScoresState()
+        const cur = endScoresState[playerIdx]?.[field] || 0
+        setEndScoreField(playerIdx, field, cur + delta, max)
+    })
+
+    endPlayersGrid.addEventListener('input', (e) => {
+        const input = e.target.closest('.end-step-input')
+        if (!input) return
+        const digits = input.value.replace(/\D/g, '')
+        const playerIdx = Number(input.dataset.player)
+        const field = input.dataset.field
+        const max = Number(input.dataset.max) || 99
+        const num = Math.min(max, Number(digits) || 0)
+        input.value = digits === '' ? '' : String(num)
+        ensureEndScoresState()
+        endScoresState[playerIdx][field] = num
+        updateStepCardFormula(playerIdx)
+    })
+
+    endPlayersGrid.addEventListener('blur', (e) => {
+        const input = e.target.closest('.end-step-input')
+        if (!input) return
+        const playerIdx = Number(input.dataset.player)
+        const field = input.dataset.field
+        const max = Number(input.dataset.max) || 99
+        setEndScoreField(playerIdx, field, input.value, max)
+    }, true)
+}
+
+if (endPrevStepBtn) {
+    endPrevStepBtn.addEventListener('click', () => {
+        if (endCurrentStep <= 0) return
+        endCurrentStep -= 1
+        endViewMode = 'step'
+        window.scrollTo({ top: 0, behavior: getScrollBehavior() })
+        renderEndScoringPage()
+    })
+}
+
+if (endNextStepBtn) {
+    endNextStepBtn.addEventListener('click', () => {
+        endViewMode = 'podium'
+        window.scrollTo({ top: 0, behavior: getScrollBehavior() })
+        renderEndScoringPage()
+    })
+}
+
+if (endPodiumEditBtn) {
+    endPodiumEditBtn.addEventListener('click', () => {
+        stopEndPodiumEffects()
+        endViewMode = 'step'
+        window.scrollTo({ top: 0, behavior: getScrollBehavior() })
+        renderEndScoringPage()
+    })
+}
+
+if (endPodiumContinueBtn) {
+    endPodiumContinueBtn.addEventListener('click', () => {
+        stopEndPodiumEffects()
+        if (endCurrentStep < END_STEPS.length - 1) {
+            endCurrentStep += 1
+            endViewMode = 'step'
+            window.scrollTo({ top: 0, behavior: getScrollBehavior() })
+            renderEndScoringPage()
+        }
+    })
+}
+
+if (endGameBtn) {
+    endGameBtn.addEventListener('click', () => {
+        if (!hasStartedGame) return
+        ensureEndScoresState()
+        endViewMode = 'step'
+        navigateTo('/end')
+        showToast('Final scoring · ใส่คะแนนทีละการ์ด!')
+    })
+}
+
+if (endBackBtn) {
+    endBackBtn.addEventListener('click', () => {
+        stopEndPodiumEffects()
+        navigateTo('/game')
+    })
+}
+
+function resetFullGame() {
+    stopOrderAnimation()
+    stopEndPodiumEffects()
+    clearOrderIdleModels()
+    clearActiveRollTimers()
+    if (timerInterval) {
+        clearInterval(timerInterval)
+        timerInterval = null
+    }
+    secondsCount = 0
+    timeDisplay.innerText = '00:00'
+    totalPoints = 0
+    scorePlayer1 = 0
+    scorePlayer2 = 0
+    scorePlayer3 = 0
+    scorePlayer4 = 0
+    score1.innerText = '0'
+    score2.innerText = '0'
+    score3.innerText = '0'
+    score4.innerText = '0'
+    endScoresState = []
+    endCurrentStep = 0
+    endViewMode = 'step'
+    roundNumber = 1
+    firstPlayerIdx = 0
+    currentTurnIdx = 0
+    hasStartedGame = false
+    hasSetupPlayers = false
+    activePlayers = []
+    remainingOrderPlayers = []
+    turnOrderList = []
+    playersData = [
+        { name: '', color: '' },
+        { name: '', color: '' },
+        { name: '', color: '' },
+        { name: '', color: '' }
+    ]
+    currentSetupIdx = 0
+    savedPlayerCount = 0
+    dicePoints.forEach((el, i) => {
+        el.innerText = 'TONEAGE'[i] || ''
+        el.classList.remove('is-pop', 'is-rolling')
+    })
+    total.innerText = 'S'
+    total.classList.remove('is-pop', 'is-rolling')
+    dices.forEach(btn => btn.classList.remove('is-active'))
+    ;[food, wood, clay, stone, gold].forEach(el => { el.innerText = '0' })
+    renderSetupStep()
+    navigateTo('/start')
+    showToast('เริ่มเกมใหม่เรียบร้อย')
+}
+
+if (endNewGameBtn) {
+    endNewGameBtn.addEventListener('click', resetFullGame)
 }
 
 if (window.ResizeObserver && scoreContainer) {

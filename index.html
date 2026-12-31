@@ -575,6 +575,13 @@
                         <path d="M5 12h14m0 0-6-6m6 6-6 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
                     </svg>
                 </button>
+                <button type="button" class="end-game-btn" id="end-game-btn" aria-label="End game and calculate final scores">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                        <path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                        <path d="M4 22v-7" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                    </svg>
+                    <span>End Game</span>
+                </button>
             </div>
             <div class="time-container">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true">
@@ -702,6 +709,76 @@
             </div>
         </div>
     </div>
+
+    <section class="end-page" id="end-page" aria-label="Final scoring">
+        <div class="end-bg" aria-hidden="true"></div>
+        <div class="end-scrim" aria-hidden="true"></div>
+        <div class="end-confetti" id="end-confetti" aria-hidden="true"></div>
+
+        <div class="end-shell">
+            <header class="end-header">
+                <div class="end-header-text">
+                    <p class="end-eyebrow" id="end-eyebrow">Official Scoring · ขั้นตอนที่ 1 / 6</p>
+                    <h1 class="end-title" id="end-title">จบเกม &amp; นับคะแนนสุดท้าย</h1>
+                </div>
+                <div class="end-header-actions">
+                    <button type="button" class="end-btn-ghost" id="end-back-btn">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                            <path d="M19 12H5m0 0 6-6m-6 6 6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                        </svg>
+                        <span>กลับหน้าเกม</span>
+                    </button>
+                </div>
+            </header>
+
+            <nav class="end-progress" id="end-progress" aria-label="ขั้นตอนการนับคะแนน"></nav>
+
+            <!-- Step Entry Stage -->
+            <div class="end-step-view" id="end-step-view">
+                <div class="end-hero-card" id="end-hero-card"></div>
+                <div class="end-players-grid" id="end-players-grid"></div>
+                <div class="end-step-actions">
+                    <button type="button" class="end-btn-ghost" id="end-prev-step-btn">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                            <path d="M19 12H5m0 0 6-6m-6 6 6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                        </svg>
+                        <span>ย้อนกลับ</span>
+                    </button>
+                    <button type="button" class="end-btn-primary end-btn-lg" id="end-next-step-btn">
+                        <span id="end-next-step-label">ต่อไป</span>
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                            <path d="M5 12h14m0 0-6-6m6 6-6 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+                        </svg>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Exciting Between-Step & Final Podium Stage -->
+            <div class="end-podium-view" id="end-podium-view" hidden>
+                <div class="end-podium-banner" id="end-podium-banner"></div>
+                <div class="end-podium-stage" id="end-podium-stage"></div>
+                <div class="end-podium-analysis" id="end-podium-analysis" hidden></div>
+                <div class="end-podium-breakdown" id="end-podium-breakdown" hidden></div>
+                <div class="end-podium-actions">
+                    <button type="button" class="end-btn-ghost" id="end-podium-edit-btn">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                            <path d="M19 12H5m0 0 6-6m-6 6 6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                        </svg>
+                        <span>แก้ไขคะแนน</span>
+                    </button>
+                    <button type="button" class="end-btn-primary end-btn-lg" id="end-podium-continue-btn">
+                        <span id="end-podium-continue-label">การ์ดถัดไป</span>
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                            <path d="M5 12h14m0 0-6-6m6 6-6 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+                        </svg>
+                    </button>
+                    <button type="button" class="end-btn-secondary end-btn-lg" id="end-new-game-btn" hidden>
+                        <span>เริ่มเกมใหม่</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </section>
 
     <div class="noti-container" aria-live="polite">
     </div>
