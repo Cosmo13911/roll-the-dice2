@@ -69,6 +69,57 @@ let isModelLoaded = false
     } catch {}
 })()
 
+// Wait until each background image finishes downloading & decoding before revealing it,
+// preventing progressive top-to-bottom half-loaded background flashes on reload
+;(function preloadBackgroundImages() {
+    const revealAll = (selector, isFallback = false) => {
+        document.querySelectorAll(selector).forEach(el => {
+            if (isFallback) el.classList.add('is-bg-fallback')
+            el.classList.add('is-bg-ready')
+        })
+    }
+
+    const loadAndReveal = (url, selector, onError) => {
+        const img = new Image()
+        img.decoding = 'async'
+        let settled = false
+        const done = () => {
+            if (settled) return
+            settled = true
+            revealAll(selector)
+        }
+        img.onload = () => {
+            if (img.decode) {
+                img.decode().then(done).catch(done)
+            } else {
+                done()
+            }
+        }
+        img.onerror = () => {
+            if (settled) return
+            settled = true
+            if (onError) onError()
+            else revealAll(selector)
+        }
+        img.src = url
+        if (img.complete && img.naturalWidth > 0) {
+            if (img.decode) img.decode().then(done).catch(done)
+            else done()
+        }
+    }
+
+    const externalSel = '.hero-bg, .guide-bg, .setup-bg, .order-bg'
+    const gameBgUrl = 'background.jpeg'
+    const externalBgUrl = 'https://www.yucata.de/netimages/games/StoneAge/spielplan.jpg'
+
+    loadAndReveal(gameBgUrl, '.game-bg')
+    loadAndReveal(externalBgUrl, externalSel, () => {
+        // Fallback to local background.jpeg if external spielplan.jpg is unreachable
+        loadAndReveal(gameBgUrl, externalSel, null)
+        document.querySelectorAll(externalSel).forEach(el => el.classList.add('is-bg-fallback'))
+    })
+})()
+
 const player = document.querySelectorAll('.score-container .player')
 const scoreAddButtons = document.querySelectorAll('.score-add-btn')
 const scoreQuickButtons = document.querySelectorAll('.score-quick-btn')
