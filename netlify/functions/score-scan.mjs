@@ -16,6 +16,14 @@ const ROUND1_ZONE_META = [
 const ROUND1_SCHEMA = {
     type: 'OBJECT',
     properties: {
+        isGamePhoto: {
+            type: 'BOOLEAN',
+            description: 'TRUE only if at least one zone clearly shows real Stone Age board game pieces/tokens/tiles/meeples. FALSE for unrelated photos (faces, rooms, screens, random objects, empty tables).'
+        },
+        rejectReason: {
+            type: 'STRING',
+            description: 'If isGamePhoto is false, short Thai reason explaining why it is not a Stone Age board game photo. Otherwise empty string.'
+        },
         wood: { type: 'INTEGER', description: 'Count of wood pieces in ZONE 1.' },
         clay: { type: 'INTEGER', description: 'Count of clay pieces in ZONE 2.' },
         stone: { type: 'INTEGER', description: 'Count of stone pieces in ZONE 3.' },
@@ -40,12 +48,20 @@ const ROUND1_SCHEMA = {
             }
         }
     },
-    required: ['wood', 'clay', 'stone', 'gold', 'tools', 'workers', 'huts', 'uncertain']
+    required: ['isGamePhoto', 'rejectReason', 'wood', 'clay', 'stone', 'gold', 'tools', 'workers', 'huts', 'uncertain']
 }
 
 const ROUND2_SCHEMA = {
     type: 'OBJECT',
     properties: {
+        isGamePhoto: {
+            type: 'BOOLEAN',
+            description: 'TRUE only if at least one zone clearly shows Stone Age civilization cards (green culture or sand multiplier cards). FALSE for unrelated photos.'
+        },
+        rejectReason: {
+            type: 'STRING',
+            description: 'If isGamePhoto is false, short Thai reason explaining why it is not Stone Age cards. Otherwise empty string.'
+        },
         culture: {
             type: 'ARRAY',
             description: 'Every green culture symbol visible in ZONE 1 (bottom half of green cards). List duplicates separately.',
@@ -76,7 +92,7 @@ const ROUND2_SCHEMA = {
             }
         }
     },
-    required: ['culture', 'multipliers', 'uncertain']
+    required: ['isGamePhoto', 'rejectReason', 'culture', 'multipliers', 'uncertain']
 }
 
 function jsonResponse(status, body) {
@@ -109,6 +125,8 @@ function buildRound1Parts(zones) {
         {
             text: [
                 'You are counting Stone Age board game pieces at the end of a game.',
+                'FIRST decide isGamePhoto: if these images do NOT clearly show real Stone Age board game pieces (wood/clay/stone/gold tokens, tool tiles, wooden meeples, or hut tiles), immediately set isGamePhoto=false, give a short Thai rejectReason, return 0/[] for all counts, and stop.',
+                'Otherwise set isGamePhoto=true and rejectReason="".',
                 'Each image below is a SEPARATE cropped zone with a single strict job.',
                 'Only count objects clearly visible inside that zone. Ignore table grain, hands, shadows, or stray edges.',
                 'If a zone is empty, return 0 (or [] for tools).',
@@ -135,6 +153,8 @@ function buildRound2Parts(zones) {
         {
             text: [
                 'You are reading Stone Age civilization cards at the end of a game. Only look at the BOTTOM HALF of each card.',
+                'FIRST decide isGamePhoto: if these images do NOT clearly show Stone Age civilization cards (green culture or sand multiplier cards), immediately set isGamePhoto=false, give a short Thai rejectReason, return [] for culture/multipliers, and stop.',
+                'Otherwise set isGamePhoto=true and rejectReason="".',
                 'Green culture card symbols (exactly 8 types in the base game):',
                 '- art (statuette / small carved figure)',
                 '- medicine (shaman bowl / herbs)',
@@ -260,27 +280,52 @@ export default async (req) => {
     const responseSchema = mode === 'round1' ? ROUND1_SCHEMA : ROUND2_SCHEMA
 
     const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`
+    const callGemini = async (withThinkingConfig) => {
+        const controller = new AbortController()
+        const timer = setTimeout(() => controller.abort(), 20000)
+        const generationConfig = {
+            temperature: 0.0,
+            responseMimeType: 'application/json',
+            responseSchema
+        }
+        if (withThinkingConfig) {
+            generationConfig.thinkingConfig = { thinkingLevel: 'minimal' }
+        }
+        try {
+            return await fetch(endpoint, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'x-goog-api-key': apiKey
+                },
+                body: JSON.stringify({
+                    contents: [{ parts }],
+                    generationConfig
+                }),
+                signal: controller.signal
+            })
+        } finally {
+            clearTimeout(timer)
+        }
+    }
+
     let upstreamRes
     try {
-        upstreamRes = await fetch(endpoint, {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'x-goog-api-key': apiKey
-            },
-            body: JSON.stringify({
-                contents: [{ parts }],
-                generationConfig: {
-                    temperature: 0.0,
-                    responseMimeType: 'application/json',
-                    responseSchema
-                }
-            })
-        })
+        upstreamRes = await callGemini(true)
+        // Fallback if a custom GEMINI_MODEL doesn't support thinkingLevel
+        if (upstreamRes.status === 400) {
+            const errPreview = await upstreamRes.clone().text()
+            if (/thinking/i.test(errPreview)) {
+                upstreamRes = await callGemini(false)
+            }
+        }
     } catch (err) {
-        return jsonResponse(502, {
+        const isTimeout = err?.name === 'AbortError'
+        return jsonResponse(isTimeout ? 504 : 502, {
             ok: false,
-            error: 'เชื่อมต่อ Gemini API ไม่สำเร็จ ลองใหม่อีกครั้ง',
+            error: isTimeout
+                ? 'วิเคราะห์นานเกินกำหนด กรุณาลองถ่ายให้ชัดและใกล้ขึ้นแล้วลองใหม่'
+                : 'เชื่อมต่อ Gemini API ไม่สำเร็จ ลองใหม่อีกครั้ง',
             detail: String(err?.message || err)
         })
     }
@@ -313,6 +358,18 @@ export default async (req) => {
         return jsonResponse(502, { ok: false, error: 'ข้อมูล JSON จาก Gemini ผิดรูปแบบ' })
     }
 
+    if (rawResult?.isGamePhoto === false) {
+        return jsonResponse(200, {
+            ok: true,
+            mode,
+            model,
+            notGame: true,
+            rejectReason: typeof rawResult.rejectReason === 'string' && rawResult.rejectReason.trim()
+                ? rawResult.rejectReason.trim()
+                : 'ไม่พบอุปกรณ์เกม Stone Age ในภาพนี้ กรุณาถ่ายใหม่'
+        })
+    }
+
     const data = mode === 'round1' ? normalizeRound1(rawResult) : normalizeRound2(rawResult)
-    return jsonResponse(200, { ok: true, mode, model, data })
+    return jsonResponse(200, { ok: true, mode, model, notGame: false, data })
 }

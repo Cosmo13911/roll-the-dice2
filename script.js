@@ -3497,17 +3497,17 @@ const SCAN_RING_CIRCUMFERENCE = 238.76
 const SCAN_AUTO_HOLD_MS = 1100
 const SCAN_ZONES = {
     round1: [
-        { key: 'wood',    x: 0,      y: 0,    w: 0.5,    h: 0.3,  maxDim: 900 },
-        { key: 'clay',    x: 0.5,    y: 0,    w: 0.5,    h: 0.3,  maxDim: 900 },
-        { key: 'stone',   x: 0,      y: 0.3,  w: 0.5,    h: 0.3,  maxDim: 900 },
-        { key: 'gold',    x: 0.5,    y: 0.3,  w: 0.5,    h: 0.3,  maxDim: 900 },
-        { key: 'tools',   x: 0,      y: 0.6,  w: 1 / 3,  h: 0.4,  maxDim: 900 },
-        { key: 'workers', x: 1 / 3,  y: 0.6,  w: 1 / 3,  h: 0.4,  maxDim: 900 },
-        { key: 'huts',    x: 2 / 3,  y: 0.6,  w: 1 / 3,  h: 0.4,  maxDim: 900 }
+        { key: 'wood',    x: 0,      y: 0,    w: 0.5,    h: 0.3,  maxDim: 640 },
+        { key: 'clay',    x: 0.5,    y: 0,    w: 0.5,    h: 0.3,  maxDim: 640 },
+        { key: 'stone',   x: 0,      y: 0.3,  w: 0.5,    h: 0.3,  maxDim: 640 },
+        { key: 'gold',    x: 0.5,    y: 0.3,  w: 0.5,    h: 0.3,  maxDim: 640 },
+        { key: 'tools',   x: 0,      y: 0.6,  w: 1 / 3,  h: 0.4,  maxDim: 640 },
+        { key: 'workers', x: 1 / 3,  y: 0.6,  w: 1 / 3,  h: 0.4,  maxDim: 640 },
+        { key: 'huts',    x: 2 / 3,  y: 0.6,  w: 1 / 3,  h: 0.4,  maxDim: 640 }
     ],
     round2: [
-        { key: 'culture',     x: 0, y: 0,     w: 1, h: 1 / 3, maxDim: 1280 },
-        { key: 'multipliers', x: 0, y: 1 / 3, w: 1, h: 2 / 3, maxDim: 1280 }
+        { key: 'culture',     x: 0, y: 0,     w: 1, h: 1 / 3, maxDim: 960 },
+        { key: 'multipliers', x: 0, y: 1 / 3, w: 1, h: 2 / 3, maxDim: 960 }
     ]
 }
 
@@ -3953,10 +3953,10 @@ function buildCroppedPackage(source, cropRect, mode) {
             z.w * cropRect.sw,
             z.h * cropRect.sh,
             z.maxDim,
-            0.86
+            0.78
         )
     }
-    const previewUrl = cropSourceToDataUrl(source, cropRect.sx, cropRect.sy, cropRect.sw, cropRect.sh, 1080, 0.84)
+    const previewUrl = cropSourceToDataUrl(source, cropRect.sx, cropRect.sy, cropRect.sw, cropRect.sh, 960, 0.8)
     return { zones, previewUrl }
 }
 
@@ -4101,17 +4101,35 @@ async function analyzeCapturedZones(zones, mode) {
     setScanReviewBanner('')
 
     try {
-        const res = await fetch('/.netlify/functions/score-scan', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ mode, zones })
-        })
+        const controller = new AbortController()
+        const timer = setTimeout(() => controller.abort(), 22000)
+        let res
+        try {
+            res = await fetch('/.netlify/functions/score-scan', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ mode, zones }),
+                signal: controller.signal
+            })
+        } finally {
+            clearTimeout(timer)
+        }
         const json = await res.json().catch(() => ({}))
         if (!res.ok || !json?.ok) {
             const msg = res.status === 404
                 ? 'ยังไม่พบ Netlify Function (ต้องรันผ่าน netlify dev หรือ deploy บน Netlify) — สามารถกรอก/แก้ตัวเลขด้านล่างเทียบกับรูปได้เลย'
                 : (json?.error || `วิเคราะห์ไม่สำเร็จ (${res.status}) — กรอกหรือแก้ตัวเลขเองได้ด้านล่าง`)
             setScanReviewBanner(msg, 'error')
+            if (scanReanalyzeBtn) scanReanalyzeBtn.hidden = false
+            return
+        }
+
+        if (json.notGame) {
+            setScanReviewBanner(
+                `ปฏิเสธรูปภาพ: ${json.rejectReason || 'ไม่พบอุปกรณ์เกม Stone Age ในภาพนี้'} — กรุณากด "ถ่ายใหม่"`,
+                'error'
+            )
+            showToast('ไม่พบอุปกรณ์เกมในรูป กรุณาถ่ายใหม่', { color: 'red', duration: 2800 })
             if (scanReanalyzeBtn) scanReanalyzeBtn.hidden = false
             return
         }
@@ -4168,8 +4186,13 @@ async function analyzeCapturedZones(zones, mode) {
             warnCount > 0 ? '' : 'ok'
         )
         if (scanReanalyzeBtn) scanReanalyzeBtn.hidden = false
-    } catch {
-        setScanReviewBanner('เชื่อมต่อระบบวิเคราะห์ไม่ได้ (เน็ตหลุดหรือเปิดไฟล์แบบ local) — กรอกหรือแก้ตัวเลขเทียบกับรูปด้านล่างได้เลย', 'error')
+    } catch (err) {
+        setScanReviewBanner(
+            err?.name === 'AbortError'
+                ? 'หมดเวลารอผลวิเคราะห์ กรุณากด "ถ่ายใหม่" หรือกรอกตัวเลขด้านล่าง'
+                : 'เชื่อมต่อระบบวิเคราะห์ไม่ได้ (เน็ตหลุดหรือเปิดไฟล์แบบ local) — กรอกหรือแก้ตัวเลขเทียบกับรูปด้านล่างได้เลย',
+            'error'
+        )
         if (scanReanalyzeBtn) scanReanalyzeBtn.hidden = false
     } finally {
         if (scanReviewLoading) scanReviewLoading.hidden = true
