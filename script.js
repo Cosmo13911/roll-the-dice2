@@ -289,7 +289,7 @@ function applyRouteDOM(activeRoute) {
     }
     if (activeRoute === '/end' && hasStartedGame) {
         renderEndScoringPage()
-    } else if (typeof closeScanModal === 'function') {
+    } else if (isScanModalOpen) {
         closeScanModal()
     }
 }
@@ -351,7 +351,7 @@ function renderRoute(route, options = {}) {
     }
     if (activeRoute === '/end' && hasStartedGame) {
         renderEndScoringPage()
-    } else if (typeof closeScanModal === 'function') {
+    } else if (isScanModalOpen) {
         closeScanModal()
     }
 
@@ -3570,6 +3570,7 @@ let scanDraft = null
 let scanDoneMap = {} // { `${playerIdx}_round1`: true, ... }
 let scanAnalysisCanvas = null
 let scanAnalysisCtx = null
+var isScanModalOpen = false
 
 function computeCultureSets(symbols) {
     const valid = Object.keys(CULTURE_LABEL_TH)
@@ -4270,6 +4271,7 @@ function openScanModal() {
     ensureEndScoresState()
     if (activePlayers.length === 0) return
     scanPlayerIdx = 0
+    isScanModalOpen = true
     scanModal.hidden = false
     document.body.style.overflow = 'hidden'
     renderScanPlayers()
@@ -4278,8 +4280,12 @@ function openScanModal() {
 }
 
 function closeScanModal() {
-    if (!scanModal || scanModal.hidden) return
+    if (!scanModal || scanModal.hidden) {
+        isScanModalOpen = false
+        return
+    }
     stopScanCamera()
+    isScanModalOpen = false
     scanModal.hidden = true
     document.body.style.overflow = ''
     scanCapturing = false
