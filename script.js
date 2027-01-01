@@ -3825,14 +3825,49 @@ function analyzeScanFrame() {
     const meanDiff = scanPrevFrame ? diffSum / pixelCount : 99
     scanPrevFrame = gray
 
-    // Lightweight Laplacian variance (sharpness) + border edge density
+    // Lightweight Laplacian variance (sharpness) + border edge density + interior object presence
     let lapSum = 0
     let lapSq = 0
     let lapCount = 0
     let borderGrad = 0
     let borderCount = 0
+    let strongEdges = 0
+    let interiorCount = 0
     const bx = Math.floor(cw * 0.05)
     const by = Math.floor(ch * 0.05)
+
+    // Estimate dominant table/background RGB from a quiet outer ring using median
+    const bgRs = []
+    const bgGs = []
+    const bgBs = []
+    const ringMinX = Math.floor(cw * 0.06)
+    const ringMaxX = Math.floor(cw * 0.94)
+    const ringMinY = Math.floor(ch * 0.06)
+    const ringMaxY = Math.floor(ch * 0.94)
+    const inMinX = Math.floor(cw * 0.1)
+    const inMaxX = Math.floor(cw * 0.9)
+    const inMinY = Math.floor(ch * 0.1)
+    const inMaxY = Math.floor(ch * 0.9)
+
+    for (let y = ringMinY; y <= ringMaxY; y += 4) {
+        for (let x = ringMinX; x <= ringMaxX; x += 4) {
+            const onRing = x < inMinX || x > inMaxX || y < inMinY || y > inMaxY
+            if (!onRing) continue
+            const p = (y * cw + x) * 4
+            bgRs.push(imgData[p])
+            bgGs.push(imgData[p + 1])
+            bgBs.push(imgData[p + 2])
+        }
+    }
+    const medianOf = (arr) => {
+        if (!arr.length) return 128
+        arr.sort((a, b) => a - b)
+        return arr[arr.length >> 1]
+    }
+    const bgR = medianOf(bgRs)
+    const bgG = medianOf(bgGs)
+    const bgB = medianOf(bgBs)
+    let fgPixels = 0
 
     for (let y = 1; y < ch - 1; y += 2) {
         for (let x = 1; x < cw - 1; x += 2) {
@@ -3841,15 +3876,26 @@ function analyzeScanFrame() {
             lapSum += lap
             lapSq += lap * lap
             lapCount++
+            const grad = Math.abs(gray[idx + 1] - gray[idx - 1]) + Math.abs(gray[idx + cw] - gray[idx - cw])
             if (x < bx || x >= cw - bx || y < by || y >= ch - by) {
-                borderGrad += Math.abs(gray[idx + 1] - gray[idx - 1]) + Math.abs(gray[idx + cw] - gray[idx - cw])
+                borderGrad += grad
                 borderCount++
+            }
+            if (x >= inMinX && x <= inMaxX && y >= inMinY && y <= inMaxY) {
+                interiorCount++
+                if (grad > 26) strongEdges++
+                const p = idx * 4
+                const dist = Math.abs(imgData[p] - bgR) + Math.abs(imgData[p + 1] - bgG) + Math.abs(imgData[p + 2] - bgB)
+                if (dist > 56) fgPixels++
             }
         }
     }
     const lapMean = lapSum / Math.max(1, lapCount)
     const sharpness = lapSq / Math.max(1, lapCount) - lapMean * lapMean
     const borderBusy = borderGrad / Math.max(1, borderCount)
+    const edgeRatio = strongEdges / Math.max(1, interiorCount)
+    const fgRatio = fgPixels / Math.max(1, interiorCount)
+    const looksEmpty = edgeRatio < 0.045 && fgRatio < 0.055
 
     // Prioritize a single clear live instruction
     let message = ''
@@ -3868,6 +3914,10 @@ function analyzeScanFrame() {
         message = 'แสงน้อยเกินไป ลองเพิ่มแสงบนโต๊ะ'
     } else if (meanLuma > 240) {
         message = 'แสงจ้าเกินไป ลองขยับหลบไฟ'
+    } else if (looksEmpty) {
+        message = scanMode === 'round1'
+            ? 'ยังไม่มีของในกรอบ จัดวางอุปกรณ์ก่อนถ่าย'
+            : 'ยังไม่พบการ์ดในกรอบ วางการ์ดก่อนถ่าย'
     } else if (scanMode === 'round2' && glareRatio > 0.14) {
         message = 'มีแสงสะท้อนบนซองการ์ด ลองขยับมุมไฟนิดนึง'
     } else if (sharpness < 35) {
