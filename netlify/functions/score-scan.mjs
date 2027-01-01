@@ -211,12 +211,20 @@ function normalizeRound2(raw) {
     return { culture, multipliers, uncertain }
 }
 
+function getEnvVar(name) {
+    if (typeof globalThis.Netlify?.env?.get === 'function') {
+        const val = globalThis.Netlify.env.get(name)
+        if (val) return val
+    }
+    return process.env[name]
+}
+
 export default async (req) => {
     if (req.method !== 'POST') {
         return jsonResponse(405, { ok: false, error: 'Method not allowed' })
     }
 
-    const apiKey = process.env.GEMINI_API_KEY
+    const apiKey = getEnvVar('GEMINI_API_KEY')?.trim()
     if (!apiKey) {
         return jsonResponse(503, {
             ok: false,
@@ -247,7 +255,7 @@ export default async (req) => {
         return jsonResponse(400, { ok: false, error: 'ต้องระบุ mode (round1 หรือ round2) และ zones' })
     }
 
-    const model = process.env.GEMINI_MODEL || 'gemini-flash-latest'
+    const model = getEnvVar('GEMINI_MODEL')?.trim() || 'gemini-flash-latest'
     const parts = mode === 'round1' ? buildRound1Parts(zones) : buildRound2Parts(zones)
     const responseSchema = mode === 'round1' ? ROUND1_SCHEMA : ROUND2_SCHEMA
 
