@@ -140,6 +140,14 @@ let isModelLoaded = false
         loadAndReveal(gameBgUrl, externalSel, null)
         document.querySelectorAll(externalSel).forEach(el => el.classList.add('is-bg-fallback'))
     })
+
+    // Eagerly decode game resource icons so supply cards paint ready on first open
+    document.querySelectorAll('.supply-card img').forEach(el => {
+        const icon = new Image()
+        icon.decoding = 'async'
+        icon.src = el.getAttribute('src')
+        if (icon.decode) icon.decode().catch(() => {})
+    })
 })()
 
 const player = document.querySelectorAll('.score-container .player')
@@ -368,14 +376,13 @@ function renderRoute(route, options = {}) {
     ) + 32
 
     enteringEl.style.clipPath = `circle(0px at ${x}px ${y}px)`
-    enteringEl.style.opacity = '0.94'
+    enteringEl.style.opacity = '1'
     enteringEl.style.transition = 'none'
     void enteringEl.offsetWidth
 
     requestAnimationFrame(() => {
-        enteringEl.style.transition = 'clip-path 920ms cubic-bezier(0.22, 1, 0.36, 1), opacity 320ms ease-out'
+        enteringEl.style.transition = 'clip-path 920ms cubic-bezier(0.22, 1, 0.36, 1)'
         enteringEl.style.clipPath = `circle(${maxRadius}px at ${x}px ${y}px)`
-        enteringEl.style.opacity = '1'
     })
 
     routeTransitionTimer = setTimeout(() => {
@@ -512,17 +519,113 @@ let paintWipeTimer = null
 let paintWipeRaf = null
 let paintCleanupRaf = null
 let pendingPaintColor = null
+let paintBaseCanvas = null
+let paintBaseCtx = null
+let paintWipeCanvas = null
+let paintWipeCtx = null
+let canvasFilterSupport = null
+const PAINT_WIPE_DURATION = 2000
+
+function supportsCanvasFilter() {
+    if (canvasFilterSupport !== null) return canvasFilterSupport
+    try {
+        const test = document.createElement('canvas')
+        test.width = 1
+        test.height = 1
+        const tctx = test.getContext('2d')
+        if (!tctx || !('filter' in tctx)) {
+            canvasFilterSupport = false
+            return false
+        }
+        tctx.filter = 'hue-rotate(180deg)'
+        tctx.fillStyle = '#ff0000'
+        tctx.fillRect(0, 0, 1, 1)
+        const px = tctx.getImageData(0, 0, 1, 1).data
+        canvasFilterSupport = px[0] < 100
+    } catch {
+        canvasFilterSupport = false
+    }
+    return canvasFilterSupport
+}
+
+function getPaintMirrorCanvases() {
+    if (!paintBaseCanvas) {
+        paintBaseCanvas = document.createElement('canvas')
+        paintBaseCanvas.className = 'character-paint-layer is-paint-base is-canvas-wipe'
+        paintBaseCanvas.setAttribute('aria-hidden', 'true')
+        paintBaseCtx = paintBaseCanvas.getContext('2d')
+    }
+    if (!paintWipeCanvas) {
+        paintWipeCanvas = document.createElement('canvas')
+        paintWipeCanvas.className = 'character-paint-layer is-canvas-wipe'
+        paintWipeCanvas.setAttribute('aria-hidden', 'true')
+        paintWipeCtx = paintWipeCanvas.getContext('2d')
+    }
+    return { baseLayer: paintBaseCanvas, baseCtx: paintBaseCtx, wipeLayer: paintWipeCanvas, wipeCtx: paintWipeCtx }
+}
+
+// Match CSS cubic-bezier(0.22, 1, 0.36, 1) without layout/mask repaints
+function easePaintWipe(t) {
+    if (t <= 0) return 0
+    if (t >= 1) return 1
+    let lo = 0
+    let hi = 1
+    for (let i = 0; i < 8; i++) {
+        const u = (lo + hi) * 0.5
+        const inv = 1 - u
+        const bx = 3 * inv * inv * u * 0.22 + 3 * inv * u * u * 0.36 + u * u * u
+        if (bx < t) lo = u
+        else hi = u
+    }
+    const u = (lo + hi) * 0.5
+    const inv = 1 - u
+    return 3 * inv * inv * u + 3 * inv * u * u + u * u * u
+}
+
+function tracePaintWaveClip(ctx, w, h, eased, inverse = false, yPad = 0) {
+    const center = -0.16 + eased * 1.32
+    const sx = w / 100
+    const y = (py) => ((py - 108) / 100 + center) * h + yPad
+    ctx.beginPath()
+    if (inverse) {
+        ctx.moveTo(0, h)
+        ctx.lineTo(w, h)
+    } else {
+        ctx.moveTo(0, 0)
+        ctx.lineTo(w, 0)
+    }
+    ctx.lineTo(w, y(104))
+    ctx.bezierCurveTo(92 * sx, y(115), 84 * sx, y(96), 74 * sx, y(108))
+    ctx.bezierCurveTo(64 * sx, y(119), 54 * sx, y(97), 44 * sx, y(110))
+    ctx.bezierCurveTo(34 * sx, y(120), 24 * sx, y(99), 14 * sx, y(111))
+    ctx.bezierCurveTo(7 * sx, y(117), 3 * sx, y(103), 0, y(109))
+    ctx.closePath()
+}
+
+function getModelSourceCanvas() {
+    const root = characterModel?.shadowRoot
+    if (!root) return null
+    const candidates = [
+        root.querySelector('#webgl-canvas.show'),
+        root.querySelector('canvas.show'),
+        root.querySelector('#webgl-canvas'),
+        ...root.querySelectorAll('canvas')
+    ]
+    for (const canvas of candidates) {
+        if (canvas && canvas.width > 0 && canvas.height > 0 && getComputedStyle(canvas).display !== 'none') {
+            return canvas
+        }
+    }
+    return null
+}
 
 function restoreCharacterModelVisibility() {
     if (!characterModel) return
-    const prevTransition = characterModel.style.transition
-    characterModel.style.transition = 'none'
-    characterModel.style.opacity = ''
-    void characterModel.offsetWidth
-    characterModel.style.transition = prevTransition
+    characterModel.classList.remove('is-paint-hidden')
 }
 
-function clearPaintWipe(commitPending = false) {
+function clearPaintWipe(commitPending = false, options = {}) {
+    const { keepOverlay = false } = options
     if (paintWipeTimer) {
         clearTimeout(paintWipeTimer)
         paintWipeTimer = null
@@ -535,11 +638,15 @@ function clearPaintWipe(commitPending = false) {
         cancelAnimationFrame(paintCleanupRaf)
         paintCleanupRaf = null
     }
-    characterStage.querySelectorAll('.character-paint-layer').forEach(node => node.remove())
+    if (!keepOverlay) {
+        characterStage.querySelectorAll('.character-paint-layer').forEach(node => node.remove())
+    }
     if (commitPending && pendingPaintColor) {
         commitModelTintImmediate(pendingPaintColor)
     }
-    restoreCharacterModelVisibility()
+    if (!keepOverlay) {
+        restoreCharacterModelVisibility()
+    }
     pendingPaintColor = null
 }
 
@@ -548,7 +655,6 @@ function commitModelTintImmediate(color) {
     const prevTransition = characterModel.style.transition
     characterModel.style.transition = 'none'
     applyModelTint(color)
-    void characterModel.offsetWidth
     characterModel.style.transition = prevTransition
 }
 
@@ -557,205 +663,180 @@ function runPaintReveal(newColor, prevColor) {
     const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
     clearCharacterGhosts()
-    // If another color is clicked mid-wipe, commit the previous pending color first
-    clearPaintWipe(true)
 
     if (prefersReduced) {
+        clearPaintWipe(false)
         applyModelTint(newColor)
         return
     }
 
-    // 3D <model-viewer> path: mirror the live WebGL canvas into two lockstep layers
-    // (prevColor base + newColor masked wipe) so silhouettes align pixel-for-pixel even during fast rotation
+    // 3D <model-viewer> path: draw both prevColor and newColor in lockstep using complementary wave clipping.
+    // Prefer a single atomic canvas with ctx.filter so both halves always swap on the exact same frame
+    // and prevColor can never flash across the whole body while rotating.
     if (isModelLoaded && characterModel && characterModel.classList.contains('is-ready')) {
-        const sourceCanvas = characterModel.shadowRoot
-            ? characterModel.shadowRoot.querySelector('canvas')
-            : null
+        const sourceCanvas = getModelSourceCanvas()
         const gl = sourceCanvas
             ? (sourceCanvas.getContext('webgl2') || sourceCanvas.getContext('webgl'))
             : null
-        const canMirrorDirect = Boolean(
-            sourceCanvas &&
-            sourceCanvas.width > 0 &&
-            sourceCanvas.height > 0 &&
+        const isReadable2D = Boolean(sourceCanvas && !gl && sourceCanvas.getContext('2d'))
+        const isPreservedGL = Boolean(
             gl &&
             gl.getContextAttributes &&
             gl.getContextAttributes()?.preserveDrawingBuffer === true
         )
+        const canMirrorDirect = Boolean(
+            sourceCanvas &&
+            sourceCanvas.width > 0 &&
+            sourceCanvas.height > 0 &&
+            (isReadable2D || isPreservedGL)
+        )
 
-        if (canMirrorDirect) {
-            const baseLayer = document.createElement('canvas')
-            baseLayer.className = 'character-paint-layer is-paint-base'
-            baseLayer.setAttribute('aria-hidden', 'true')
-            baseLayer.style.filter = prevColor && COLOR_META[prevColor]
-                ? COLOR_META[prevColor].filter
-                : 'none'
-
-            const wipeLayer = document.createElement('canvas')
-            wipeLayer.className = 'character-paint-layer'
-            wipeLayer.setAttribute('aria-hidden', 'true')
-            wipeLayer.style.filter = COLOR_META[newColor].filter
-
-            const baseCtx = baseLayer.getContext('2d')
-            const wipeCtx = wipeLayer.getContext('2d')
-
-            function drawMirrorFrame() {
-                const w = sourceCanvas.width
-                const h = sourceCanvas.height
-                if (!w || !h || !baseCtx || !wipeCtx) return false
-                if (baseLayer.width !== w || baseLayer.height !== h) {
-                    baseLayer.width = w
-                    baseLayer.height = h
-                    wipeLayer.width = w
-                    wipeLayer.height = h
-                }
-                baseCtx.clearRect(0, 0, w, h)
-                baseCtx.drawImage(sourceCanvas, 0, 0, w, h)
-                wipeCtx.clearRect(0, 0, w, h)
-                wipeCtx.drawImage(baseLayer, 0, 0, w, h)
-                return true
-            }
-
-            let drewFirst = false
-            try {
-                drewFirst = drawMirrorFrame()
-            } catch {
-                drewFirst = false
-            }
-
-            if (drewFirst) {
-                pendingPaintColor = newColor
-                characterStage.append(baseLayer, wipeLayer)
-
-                // Keep live <model-viewer> interactive (for dragging) while hidden behind lockstep mirrors
-                const prevOpacityTransition = characterModel.style.transition
-                characterModel.style.transition = 'none'
-                characterModel.style.opacity = '0.001'
-                void characterModel.offsetWidth
-                characterModel.style.transition = prevOpacityTransition
-
-                function syncCanvasFrame() {
-                    if (!pendingPaintColor || !wipeLayer.isConnected) return
-                    try {
-                        drawMirrorFrame()
-                    } catch {}
-                    paintWipeRaf = requestAnimationFrame(syncCanvasFrame)
-                }
-                paintWipeRaf = requestAnimationFrame(syncCanvasFrame)
-
-                void wipeLayer.offsetWidth
-                requestAnimationFrame(() => {
-                    wipeLayer.classList.add('is-wiping')
-                })
-
-                paintWipeTimer = setTimeout(() => {
-                    paintWipeTimer = null
-                    // Commit newColor onto the live model and reveal it BEHIND the completed newColor overlay
-                    // Wait 2 rAFs before tearing down overlays so zero previous-color edges ever flash
-                    commitModelTintImmediate(newColor)
-                    restoreCharacterModelVisibility()
-                    baseLayer.remove()
-                    paintCleanupRaf = requestAnimationFrame(() => {
-                        paintCleanupRaf = requestAnimationFrame(() => {
-                            paintCleanupRaf = null
-                            if (paintWipeRaf) {
-                                cancelAnimationFrame(paintWipeRaf)
-                                paintWipeRaf = null
-                            }
-                            if (pendingPaintColor === newColor) {
-                                pendingPaintColor = null
-                            }
-                            wipeLayer.remove()
-                        })
-                    })
-                }, 2040)
-                return
-            }
-        }
-
-        // Lockstep double-<img> fallback (safe when WebGL preserveDrawingBuffer is false):
-        // Both base (prevColor) and wipe (newColor) decode and display the exact same frame together
-        let dataUrl = ''
-        try {
-            dataUrl = characterModel.toDataURL('image/png')
-        } catch {
+        if (!canMirrorDirect) {
+            clearPaintWipe(false)
             applyModelTint(newColor)
             return
         }
-        if (!dataUrl || dataUrl === 'data:,') {
+
+        const { baseLayer, baseCtx, wipeLayer, wipeCtx } = getPaintMirrorCanvases()
+        if (!baseCtx || !wipeCtx) {
+            clearPaintWipe(false)
+            applyModelTint(newColor)
+            return
+        }
+
+        const useSingleAtomicCanvas = supportsCanvasFilter()
+        const prevFilter = prevColor && COLOR_META[prevColor] ? COLOR_META[prevColor].filter : 'none'
+        const newFilter = COLOR_META[newColor].filter
+
+        // Cancel any previous wipe without flashing the underlying model between clicks
+        clearPaintWipe(true, { keepOverlay: true })
+
+        if (useSingleAtomicCanvas) {
+            baseLayer.remove()
+            wipeLayer.style.filter = 'none'
+        } else {
+            baseLayer.style.filter = prevFilter
+            wipeLayer.style.filter = newFilter
+        }
+
+        function drawMirrorFrame(eased) {
+            const activeCanvas = getModelSourceCanvas()
+            if (!activeCanvas) return false
+            const w = activeCanvas.width
+            const h = activeCanvas.height
+            if (!w || !h) return false
+
+            if (useSingleAtomicCanvas) {
+                if (wipeLayer.width !== w || wipeLayer.height !== h) {
+                    wipeLayer.width = w
+                    wipeLayer.height = h
+                }
+                wipeCtx.clearRect(0, 0, w, h)
+                if (eased >= 0.999) {
+                    wipeCtx.save()
+                    wipeCtx.filter = newFilter
+                    wipeCtx.drawImage(activeCanvas, 0, 0, w, h)
+                    wipeCtx.restore()
+                } else if (eased <= 0.001) {
+                    wipeCtx.save()
+                    wipeCtx.filter = prevFilter
+                    wipeCtx.drawImage(activeCanvas, 0, 0, w, h)
+                    wipeCtx.restore()
+                } else {
+                    // Bottom half: prevColor
+                    wipeCtx.save()
+                    tracePaintWaveClip(wipeCtx, w, h, eased, true, -1)
+                    wipeCtx.clip()
+                    wipeCtx.filter = prevFilter
+                    wipeCtx.drawImage(activeCanvas, 0, 0, w, h)
+                    wipeCtx.restore()
+                    // Top half: newColor (2px overlap prevents any hairline seam)
+                    wipeCtx.save()
+                    tracePaintWaveClip(wipeCtx, w, h, eased, false, 1.5)
+                    wipeCtx.clip()
+                    wipeCtx.filter = newFilter
+                    wipeCtx.drawImage(activeCanvas, 0, 0, w, h)
+                    wipeCtx.restore()
+                }
+                wipeCtx.filter = 'none'
+                return true
+            }
+
+            if (baseLayer.width !== w || baseLayer.height !== h) {
+                baseLayer.width = w
+                baseLayer.height = h
+                wipeLayer.width = w
+                wipeLayer.height = h
+            }
+            baseCtx.clearRect(0, 0, w, h)
+            wipeCtx.clearRect(0, 0, w, h)
+            if (eased >= 0.999) {
+                wipeCtx.drawImage(activeCanvas, 0, 0, w, h)
+            } else if (eased <= 0.001) {
+                baseCtx.drawImage(activeCanvas, 0, 0, w, h)
+            } else {
+                // Complementary clips ensure prevColor never sits behind the painted region
+                baseCtx.save()
+                tracePaintWaveClip(baseCtx, w, h, eased, true, -1)
+                baseCtx.clip()
+                baseCtx.drawImage(activeCanvas, 0, 0, w, h)
+                baseCtx.restore()
+
+                wipeCtx.save()
+                tracePaintWaveClip(wipeCtx, w, h, eased, false, 1.5)
+                wipeCtx.clip()
+                wipeCtx.drawImage(activeCanvas, 0, 0, w, h)
+                wipeCtx.restore()
+            }
+            return true
+        }
+
+        let drewFirst = false
+        try {
+            drewFirst = drawMirrorFrame(0)
+        } catch {
+            drewFirst = false
+        }
+
+        if (!drewFirst) {
+            clearPaintWipe(false)
             applyModelTint(newColor)
             return
         }
 
         pendingPaintColor = newColor
-
-        const baseImg = document.createElement('img')
-        baseImg.className = 'character-paint-layer is-paint-base'
-        baseImg.src = dataUrl
-        baseImg.alt = ''
-        baseImg.setAttribute('aria-hidden', 'true')
-        baseImg.style.filter = prevColor && COLOR_META[prevColor]
-            ? COLOR_META[prevColor].filter
-            : 'none'
-
-        const wipeImg = document.createElement('img')
-        wipeImg.className = 'character-paint-layer'
-        wipeImg.src = dataUrl
-        wipeImg.alt = ''
-        wipeImg.setAttribute('aria-hidden', 'true')
-        wipeImg.style.filter = COLOR_META[newColor].filter
-
-        characterStage.append(baseImg, wipeImg)
-
-        const prevOpacityTransition = characterModel.style.transition
-        characterModel.style.transition = 'none'
-        characterModel.style.opacity = '0.001'
-        void characterModel.offsetWidth
-        characterModel.style.transition = prevOpacityTransition
-
-        let isDecoding = false
-        function syncFrame() {
-            if (!pendingPaintColor || !wipeImg.isConnected) return
-            if (!isDecoding) {
-                try {
-                    const frame = characterModel.toDataURL('image/png')
-                    if (frame && frame !== 'data:,') {
-                        isDecoding = true
-                        const preloader = new Image()
-                        preloader.src = frame
-                        const applyBoth = () => {
-                            isDecoding = false
-                            if (!pendingPaintColor || !wipeImg.isConnected) return
-                            baseImg.src = frame
-                            wipeImg.src = frame
-                        }
-                        if (preloader.decode) {
-                            preloader.decode().then(applyBoth).catch(applyBoth)
-                        } else {
-                            preloader.onload = applyBoth
-                            preloader.onerror = () => { isDecoding = false }
-                        }
-                    }
-                } catch {
-                    isDecoding = false
-                }
+        if (useSingleAtomicCanvas) {
+            if (!wipeLayer.isConnected) characterStage.append(wipeLayer)
+        } else {
+            if (!baseLayer.isConnected || !wipeLayer.isConnected) {
+                characterStage.append(baseLayer, wipeLayer)
             }
-            paintWipeRaf = requestAnimationFrame(syncFrame)
         }
-        paintWipeRaf = requestAnimationFrame(syncFrame)
 
-        void wipeImg.offsetWidth
-        requestAnimationFrame(() => {
-            wipeImg.classList.add('is-wiping')
-        })
+        // Keep live <model-viewer> interactive (for dragging) while skipping its redundant hidden filter pass
+        characterModel.classList.add('is-paint-hidden')
 
-        paintWipeTimer = setTimeout(() => {
-            paintWipeTimer = null
+        const startTime = performance.now()
+        function finishWipe() {
+            // Commit newColor onto the live model and reveal it BEHIND the completed newColor overlay
+            // Wait 2 rAFs before tearing down overlays so zero previous-color edges ever flash
             commitModelTintImmediate(newColor)
             restoreCharacterModelVisibility()
-            baseImg.remove()
+            baseLayer.remove()
+
+            let keepSyncing = true
+            function syncTail() {
+                if (!keepSyncing || pendingPaintColor !== newColor || !wipeLayer.isConnected) return
+                try {
+                    drawMirrorFrame(1)
+                } catch {}
+                paintWipeRaf = requestAnimationFrame(syncTail)
+            }
+            paintWipeRaf = requestAnimationFrame(syncTail)
+
             paintCleanupRaf = requestAnimationFrame(() => {
                 paintCleanupRaf = requestAnimationFrame(() => {
+                    keepSyncing = false
                     paintCleanupRaf = null
                     if (paintWipeRaf) {
                         cancelAnimationFrame(paintWipeRaf)
@@ -764,12 +845,30 @@ function runPaintReveal(newColor, prevColor) {
                     if (pendingPaintColor === newColor) {
                         pendingPaintColor = null
                     }
-                    wipeImg.remove()
+                    wipeLayer.remove()
                 })
             })
-        }, 2040)
+        }
+
+        function syncCanvasFrame(now) {
+            if (pendingPaintColor !== newColor || !wipeLayer.isConnected) return
+            const rawProgress = Math.max(0, Math.min(1, (now - startTime) / PAINT_WIPE_DURATION))
+            const eased = easePaintWipe(rawProgress)
+            try {
+                drawMirrorFrame(eased)
+            } catch {}
+            if (rawProgress >= 1) {
+                paintWipeRaf = null
+                finishWipe()
+                return
+            }
+            paintWipeRaf = requestAnimationFrame(syncCanvasFrame)
+        }
+        paintWipeRaf = requestAnimationFrame(syncCanvasFrame)
         return
     }
+
+    clearPaintWipe(true)
 
     // 2D SVG fallback wipe (only when charactor.glb failed to load)
     if (!characterPlaceholder.hidden) {
@@ -2180,6 +2279,8 @@ let endScoresState = []
 let endCurrentStep = 0
 let endViewMode = 'step' // 'step' | 'podium'
 let endCountRaf = null
+let endActiveFields = {}
+let endLastTappedInput = null
 
 function createEmptyEndScore() {
     return {
@@ -2345,12 +2446,24 @@ function buildStepperHTML(playerIdx, field, value, hint, max = 99) {
         <div class="end-stepper-group">
             <div class="end-stepper">
                 <button type="button" class="end-step-btn" data-player="${playerIdx}" data-field="${field}" data-delta="-1" data-max="${max}" aria-label="Decrease ${field}">−</button>
-                <input type="text" inputmode="numeric" class="end-step-input" data-player="${playerIdx}" data-field="${field}" data-max="${max}" value="${value}" aria-label="${hint}">
+                <input type="text" inputmode="numeric" readonly class="end-step-input" data-player="${playerIdx}" data-field="${field}" data-max="${max}" value="${value}" aria-label="${hint}">
                 <button type="button" class="end-step-btn" data-player="${playerIdx}" data-field="${field}" data-delta="1" data-max="${max}" aria-label="Increase ${field}">+</button>
             </div>
             <span class="end-stepper-hint">${hint}</span>
         </div>
     `
+}
+
+function selectEndInputField(playerIdx, field) {
+    if (!endPlayersGrid) return
+    endActiveFields[playerIdx] = field
+    const card = endPlayersGrid.querySelector(`.end-pcard[data-player="${playerIdx}"]`)
+    if (!card) return
+    card.querySelectorAll('.end-step-input').forEach(inp => {
+        inp.classList.toggle('is-target', inp.dataset.field === field)
+    })
+    const quickRow = card.querySelector('.end-quick-row')
+    if (quickRow) quickRow.classList.remove('is-waiting')
 }
 
 function renderEndProgress() {
@@ -2435,6 +2548,8 @@ function renderEndStepView() {
 
     if (endPlayersGrid) {
         endPlayersGrid.innerHTML = ''
+        endActiveFields = {}
+        endLastTappedInput = null
         activePlayers.forEach((p, idx) => {
             const s = endScoresState[idx]
             const card = document.createElement('article')
@@ -2443,6 +2558,7 @@ function renderEndStepView() {
             card.dataset.color = p.color
 
             let controlsHTML = ''
+            const hasSingleField = step.id === 'resources'
             if (step.id === 'culture') {
                 controlsHTML = `
                     ${buildStepperHTML(idx, 'culture1', s.culture1, 'ชุดที่ 1 (ไม่ซ้ำ)', 8)}
@@ -2468,9 +2584,18 @@ function renderEndStepView() {
                     <span class="end-pcard-gain">+${getStepPointsForPlayer(idx, step.id)} VP</span>
                 </div>
                 <div class="end-pcard-controls">${controlsHTML}</div>
+                <div class="end-quick-row${hasSingleField ? '' : ' is-waiting'}" data-player="${idx}" role="group" aria-label="เพิ่มแต้มด่วน">
+                    <button type="button" class="end-quick-btn" data-player="${idx}" data-delta="1">+1</button>
+                    <button type="button" class="end-quick-btn" data-player="${idx}" data-delta="3">+3</button>
+                    <button type="button" class="end-quick-btn" data-player="${idx}" data-delta="5">+5</button>
+                    <button type="button" class="end-quick-btn" data-player="${idx}" data-delta="10">+10</button>
+                </div>
                 <div class="end-pcard-formula"></div>
             `
             endPlayersGrid.appendChild(card)
+            if (hasSingleField) {
+                selectEndInputField(idx, 'resources')
+            }
             updateStepCardFormula(idx)
         })
     }
@@ -2843,15 +2968,68 @@ function setEndScoreField(playerIdx, field, rawVal, max = 99) {
 
 if (endPlayersGrid) {
     endPlayersGrid.addEventListener('click', (e) => {
+        const input = e.target.closest('.end-step-input')
+        if (input) {
+            const playerIdx = Number(input.dataset.player)
+            const field = input.dataset.field
+            const isSameTapped = Boolean(
+                endLastTappedInput &&
+                endLastTappedInput.playerIdx === playerIdx &&
+                endLastTappedInput.field === field
+            )
+            if (isSameTapped && input.readOnly) {
+                input.readOnly = false
+                input.classList.add('is-typing')
+                input.focus()
+                input.select()
+            } else {
+                selectEndInputField(playerIdx, field)
+                endLastTappedInput = { playerIdx, field }
+            }
+            return
+        }
+
+        const quickBtn = e.target.closest('.end-quick-btn')
+        if (quickBtn) {
+            const playerIdx = Number(quickBtn.dataset.player)
+            const delta = Number(quickBtn.dataset.delta)
+            const field = endActiveFields[playerIdx]
+            if (!field) {
+                const card = endPlayersGrid.querySelector(`.end-pcard[data-player="${playerIdx}"]`)
+                if (card) {
+                    card.querySelectorAll('.end-stepper').forEach(el => replayAnimation(el, 'is-pick-prompt'))
+                }
+                showToast('แตะเลือกช่องตัวเลขก่อนกดปุ่ม +', { color: activePlayers[playerIdx]?.color, duration: 1800 })
+                return
+            }
+            const targetInput = endPlayersGrid.querySelector(`.end-step-input[data-player="${playerIdx}"][data-field="${field}"]`)
+            const max = Number(targetInput?.dataset.max) || 99
+            ensureEndScoresState()
+            const cur = endScoresState[playerIdx]?.[field] || 0
+            setEndScoreField(playerIdx, field, cur + delta, max)
+            endLastTappedInput = null
+            return
+        }
+
         const btn = e.target.closest('.end-step-btn')
         if (!btn) return
         const playerIdx = Number(btn.dataset.player)
         const field = btn.dataset.field
         const delta = Number(btn.dataset.delta)
         const max = Number(btn.dataset.max) || 99
+        selectEndInputField(playerIdx, field)
+        endLastTappedInput = null
         ensureEndScoresState()
         const cur = endScoresState[playerIdx]?.[field] || 0
         setEndScoreField(playerIdx, field, cur + delta, max)
+    })
+
+    endPlayersGrid.addEventListener('keydown', (e) => {
+        if (e.key !== 'Enter') return
+        const input = e.target.closest('.end-step-input')
+        if (!input || input.readOnly) return
+        e.preventDefault()
+        input.blur()
     })
 
     endPlayersGrid.addEventListener('input', (e) => {
@@ -2871,10 +3049,16 @@ if (endPlayersGrid) {
     endPlayersGrid.addEventListener('blur', (e) => {
         const input = e.target.closest('.end-step-input')
         if (!input) return
+        const wasTyping = !input.readOnly
         const playerIdx = Number(input.dataset.player)
         const field = input.dataset.field
         const max = Number(input.dataset.max) || 99
         setEndScoreField(playerIdx, field, input.value, max)
+        input.readOnly = true
+        input.classList.remove('is-typing')
+        if (wasTyping) {
+            endLastTappedInput = null
+        }
     }, true)
 }
 

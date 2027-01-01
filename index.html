@@ -15,6 +15,19 @@
     <link rel="preload" href="https://www.yucata.de/netimages/games/StoneAge/spielplan.jpg" as="image" fetchpriority="high">
     <link rel="preload" href="charactor.glb" as="fetch" crossorigin>
     <link rel="preload" href="charactor.png" as="image">
+    <script>
+        // Keep WebGL drawing buffer intact so the paint-wipe overlay can blit directly on the GPU
+        // instead of stalling every frame with toDataURL() PNG readback/encoding.
+        (function () {
+            var origGetContext = HTMLCanvasElement.prototype.getContext;
+            HTMLCanvasElement.prototype.getContext = function (type, options) {
+                if (type === 'webgl2' || type === 'webgl') {
+                    options = Object.assign({}, options, { preserveDrawingBuffer: true });
+                }
+                return origGetContext.call(this, type, options);
+            };
+        })();
+    </script>
     <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/3.5.0/model-viewer.min.js"></script>
 </head>
 
