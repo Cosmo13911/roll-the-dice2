@@ -3494,7 +3494,7 @@ function rollDice(n) {
    End Page Camera Scan Mode
    =========================== */
 const SCAN_RING_CIRCUMFERENCE = 238.76
-const SCAN_AUTO_HOLD_MS = 1100
+const SCAN_AUTO_HOLD_MS = 750
 const SCAN_ZONES = {
     round1: [
         { key: 'wood',    x: 0,      y: 0,    w: 0.5,    h: 0.3,  maxDim: 640 },
@@ -3563,7 +3563,8 @@ let scanOrientationActive = false
 let scanTiltBeta = 0
 let scanTiltGamma = 0
 let scanPrevFrame = null
-let scanSteadySince = null
+let scanHoldProgress = 0
+let scanLastTickTime = 0
 let scanCapturing = false
 let scanLastZones = null
 let scanDraft = null
@@ -3676,7 +3677,8 @@ function setScanMode(mode) {
             ? 'วางบนโต๊ะโล่งๆ · เอาอาหารออก · หงายเลขเครื่องมือ · ถ่ายจากด้านบนตรงๆ'
             : 'บน 1/3 การ์ดเขียว · ล่าง 2/3 การ์ดทราย · เห็นครึ่งล่างครบทุกใบ · ระวังแสงสะท้อน'
     }
-    scanSteadySince = null
+    scanHoldProgress = 0
+    scanLastTickTime = 0
     setScanRingProgress(0)
     if (scanReview && !scanReview.hidden) {
         returnToScanLive()
@@ -3728,7 +3730,8 @@ function stopScanCamera() {
         scanVideo.srcObject = null
     }
     scanPrevFrame = null
-    scanSteadySince = null
+    scanHoldProgress = 0
+    scanLastTickTime = 0
     setScanRingProgress(0)
     if (scanGuideBox) scanGuideBox.classList.remove('is-ready')
 }
@@ -3856,23 +3859,23 @@ function analyzeScanFrame() {
 
     // 1. Tilt check (when gyroscope is available and phone is roughly overhead)
     const isNearFlat = Math.abs(scanTiltBeta) < 65 && Math.abs(scanTiltGamma) < 65
-    if (scanOrientationActive && isNearFlat && (Math.abs(scanTiltBeta) > 15 || Math.abs(scanTiltGamma) > 15)) {
+    if (scanOrientationActive && isNearFlat && (Math.abs(scanTiltBeta) > 20 || Math.abs(scanTiltGamma) > 20)) {
         if (Math.abs(scanTiltBeta) >= Math.abs(scanTiltGamma)) {
             message = scanTiltBeta > 0 ? 'เอียงกล้องไปด้านหน้าอีกนิด' : 'เอียงกล้องเข้าหาตัวอีกนิด'
         } else {
             message = scanTiltGamma > 0 ? 'เอียงกล้องไปทางซ้ายอีกนิด' : 'เอียงกล้องไปทางขวาอีกนิด'
         }
-    } else if (meanLuma < 48) {
+    } else if (meanLuma < 38) {
         message = 'แสงน้อยเกินไป ลองเพิ่มแสงบนโต๊ะ'
-    } else if (meanLuma > 235) {
+    } else if (meanLuma > 240) {
         message = 'แสงจ้าเกินไป ลองขยับหลบไฟ'
-    } else if (scanMode === 'round2' && glareRatio > 0.08) {
+    } else if (scanMode === 'round2' && glareRatio > 0.14) {
         message = 'มีแสงสะท้อนบนซองการ์ด ลองขยับมุมไฟนิดนึง'
-    } else if (sharpness < 55) {
+    } else if (sharpness < 35) {
         message = 'ภาพยังไม่ชัด ลองขยับขึ้น/ลงช้าๆ'
-    } else if (borderBusy > 38) {
+    } else if (borderBusy > 52) {
         message = 'มีของชิดขอบกรอบ ขยับออกห่างอีกนิด'
-    } else if (meanDiff > 5.5) {
+    } else if (meanDiff > 11) {
         message = 'ถือให้นิ่งสักครู่...'
     } else {
         ready = true
@@ -3883,18 +3886,24 @@ function analyzeScanFrame() {
     setScanStatus(message, tone)
     if (scanGuideBox) scanGuideBox.classList.toggle('is-ready', ready)
 
+    const now = performance.now()
+    const dt = scanLastTickTime ? Math.min(250, now - scanLastTickTime) : 100
+    scanLastTickTime = now
+
     if (ready && scanAutoEnabled) {
-        const now = performance.now()
-        if (!scanSteadySince) scanSteadySince = now
-        const frac = (now - scanSteadySince) / SCAN_AUTO_HOLD_MS
-        setScanRingProgress(frac)
-        if (frac >= 1) {
-            scanSteadySince = null
+        scanHoldProgress = Math.min(1, scanHoldProgress + dt / SCAN_AUTO_HOLD_MS)
+        setScanRingProgress(scanHoldProgress)
+        if (scanHoldProgress >= 1) {
+            scanHoldProgress = 0
             setScanRingProgress(0)
             captureFromVideo(true)
         }
+    } else if (scanAutoEnabled && scanHoldProgress > 0) {
+        // Decay smoothly so a tiny hand twitch doesn't reset the ring back to zero
+        scanHoldProgress = Math.max(0, scanHoldProgress - dt / 900)
+        setScanRingProgress(scanHoldProgress)
     } else {
-        scanSteadySince = null
+        scanHoldProgress = 0
         setScanRingProgress(0)
     }
 }
@@ -4217,7 +4226,8 @@ function returnToScanLive() {
     if (scanLiveStage) scanLiveStage.hidden = false
     if (scanControls) scanControls.hidden = false
     scanCapturing = false
-    scanSteadySince = null
+    scanHoldProgress = 0
+    scanLastTickTime = 0
     setScanRingProgress(0)
     if (!scanStream) {
         startScanCamera()
@@ -4335,7 +4345,8 @@ if (scanAutoToggle) {
         scanAutoEnabled = !scanAutoEnabled
         scanAutoToggle.classList.toggle('is-on', scanAutoEnabled)
         scanAutoToggle.setAttribute('aria-pressed', String(scanAutoEnabled))
-        scanSteadySince = null
+        scanHoldProgress = 0
+        scanLastTickTime = 0
         setScanRingProgress(0)
     })
 }
