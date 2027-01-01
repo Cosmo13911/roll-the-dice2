@@ -5284,7 +5284,7 @@ body.is-game .dice-point-container {
 }
 
 .scan-guide-box[data-mode="round2"] {
-    width: min(68%, 400px);
+    width: min(100%, 600px);
     margin: 0 auto;
 }
 
