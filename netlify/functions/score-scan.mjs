@@ -312,12 +312,9 @@ export default async (req) => {
     let upstreamRes
     try {
         upstreamRes = await callGemini(true)
-        // Fallback if a custom GEMINI_MODEL doesn't support thinkingLevel
+        // Retry once without thinkingConfig if the active model rejects it
         if (upstreamRes.status === 400) {
-            const errPreview = await upstreamRes.clone().text()
-            if (/thinking/i.test(errPreview)) {
-                upstreamRes = await callGemini(false)
-            }
+            upstreamRes = await callGemini(false)
         }
     } catch (err) {
         const isTimeout = err?.name === 'AbortError'
@@ -332,10 +329,15 @@ export default async (req) => {
 
     const upstreamText = await upstreamRes.text()
     if (!upstreamRes.ok) {
+        let detail = upstreamText.slice(0, 260)
+        try {
+            const errJson = JSON.parse(upstreamText)
+            if (errJson?.error?.message) detail = String(errJson.error.message).slice(0, 260)
+        } catch {}
         return jsonResponse(upstreamRes.status >= 400 && upstreamRes.status < 600 ? upstreamRes.status : 502, {
             ok: false,
             error: `Gemini API ตอบกลับผิดพลาด (${upstreamRes.status})`,
-            detail: upstreamText.slice(0, 400)
+            detail
         })
     }
 
@@ -346,16 +348,26 @@ export default async (req) => {
         return jsonResponse(502, { ok: false, error: 'อ่านคำตอบจาก Gemini ไม่สำเร็จ' })
     }
 
-    const candidateText = parsedUpstream?.candidates?.[0]?.content?.parts?.[0]?.text
+    const rawParts = parsedUpstream?.candidates?.[0]?.content?.parts || []
+    const candidateText = rawParts.find(p => !p?.thought && typeof p?.text === 'string')?.text
     if (!candidateText) {
-        return jsonResponse(502, { ok: false, error: 'Gemini ไม่ได้ส่งข้อมูลกลับมา ลองถ่ายใหม่อีกครั้ง' })
+        const finishReason = parsedUpstream?.candidates?.[0]?.finishReason || ''
+        return jsonResponse(502, {
+            ok: false,
+            error: 'Gemini ไม่ได้ส่งข้อมูลกลับมา ลองถ่ายใหม่อีกครั้ง',
+            detail: finishReason ? `finishReason: ${finishReason}` : ''
+        })
     }
 
     let rawResult
     try {
         rawResult = JSON.parse(candidateText)
     } catch {
-        return jsonResponse(502, { ok: false, error: 'ข้อมูล JSON จาก Gemini ผิดรูปแบบ' })
+        return jsonResponse(502, {
+            ok: false,
+            error: 'ข้อมูล JSON จาก Gemini ผิดรูปแบบ',
+            detail: candidateText.slice(0, 180)
+        })
     }
 
     if (rawResult?.isGamePhoto === false) {

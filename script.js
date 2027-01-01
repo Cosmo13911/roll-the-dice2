@@ -4116,9 +4116,10 @@ async function analyzeCapturedZones(zones, mode) {
         }
         const json = await res.json().catch(() => ({}))
         if (!res.ok || !json?.ok) {
-            const msg = res.status === 404
+            const baseMsg = res.status === 404
                 ? 'ยังไม่พบ Netlify Function (ต้องรันผ่าน netlify dev หรือ deploy บน Netlify) — สามารถกรอก/แก้ตัวเลขด้านล่างเทียบกับรูปได้เลย'
                 : (json?.error || `วิเคราะห์ไม่สำเร็จ (${res.status}) — กรอกหรือแก้ตัวเลขเองได้ด้านล่าง`)
+            const msg = json?.detail ? `${baseMsg}\nรายละเอียด: ${json.detail}` : baseMsg
             setScanReviewBanner(msg, 'error')
             if (scanReanalyzeBtn) scanReanalyzeBtn.hidden = false
             return
