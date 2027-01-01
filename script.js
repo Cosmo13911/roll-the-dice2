@@ -1283,7 +1283,6 @@ function goNextPlayer() {
             currentSetupIdx += 1
             renderSetupStep()
         })
-        playerNameInput.focus({ preventScroll: true })
     } else {
         renderSetupStep()
     }
