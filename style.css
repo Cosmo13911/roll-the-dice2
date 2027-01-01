@@ -3849,8 +3849,9 @@ body.is-game .time-container {
 }
 
 .end-hero-art {
-    width: clamp(156px, 19vw, 224px);
-    height: clamp(156px, 19vw, 224px);
+    width: clamp(192px, 23vw, 268px);
+    aspect-ratio: 4 / 3;
+    height: auto;
     border-radius: 18px;
     object-fit: cover;
     border: 2px solid rgba(244, 211, 148, 0.58);
@@ -4764,8 +4765,8 @@ body.is-game .time-container {
         flex: none;
     }
     .end-hero-art {
-        width: clamp(136px, 34vw, 176px);
-        height: clamp(136px, 34vw, 176px);
+        width: clamp(172px, 42vw, 224px);
+        height: auto;
     }
     .end-hero-culture {
         flex-wrap: nowrap;
