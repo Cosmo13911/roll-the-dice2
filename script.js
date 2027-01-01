@@ -289,6 +289,8 @@ function applyRouteDOM(activeRoute) {
     }
     if (activeRoute === '/end' && hasStartedGame) {
         renderEndScoringPage()
+    } else if (typeof closeScanModal === 'function') {
+        closeScanModal()
     }
 }
 
@@ -349,6 +351,8 @@ function renderRoute(route, options = {}) {
     }
     if (activeRoute === '/end' && hasStartedGame) {
         renderEndScoringPage()
+    } else if (typeof closeScanModal === 'function') {
+        closeScanModal()
     }
 
     leavingEl.classList.add('is-reveal-under')
@@ -3485,5 +3489,853 @@ function rollDice(n) {
 
     tick()
 }
+
+/* ===========================
+   End Page Camera Scan Mode
+   =========================== */
+const SCAN_RING_CIRCUMFERENCE = 238.76
+const SCAN_AUTO_HOLD_MS = 1100
+const SCAN_ZONES = {
+    round1: [
+        { key: 'wood',    x: 0,      y: 0,    w: 0.5,    h: 0.3,  maxDim: 900 },
+        { key: 'clay',    x: 0.5,    y: 0,    w: 0.5,    h: 0.3,  maxDim: 900 },
+        { key: 'stone',   x: 0,      y: 0.3,  w: 0.5,    h: 0.3,  maxDim: 900 },
+        { key: 'gold',    x: 0.5,    y: 0.3,  w: 0.5,    h: 0.3,  maxDim: 900 },
+        { key: 'tools',   x: 0,      y: 0.6,  w: 1 / 3,  h: 0.4,  maxDim: 900 },
+        { key: 'workers', x: 1 / 3,  y: 0.6,  w: 1 / 3,  h: 0.4,  maxDim: 900 },
+        { key: 'huts',    x: 2 / 3,  y: 0.6,  w: 1 / 3,  h: 0.4,  maxDim: 900 }
+    ],
+    round2: [
+        { key: 'culture',     x: 0, y: 0,     w: 1, h: 1 / 3, maxDim: 1280 },
+        { key: 'multipliers', x: 0, y: 1 / 3, w: 1, h: 2 / 3, maxDim: 1280 }
+    ]
+}
+
+const CULTURE_LABEL_TH = {
+    art: 'ศิลปะ (Art)',
+    medicine: 'การแพทย์ (Medicine)',
+    music: 'ดนตรี (Music)',
+    pottery: 'เครื่องปั้น (Pottery)',
+    sundial: 'นาฬิกาแดด (Sundial)',
+    transport: 'การขนส่ง (Transport)',
+    weaving: 'การทอผ้า (Weaving)',
+    writing: 'การเขียน (Writing)'
+}
+
+const endCameraBtn = document.querySelector('#end-camera-btn')
+const scanModal = document.querySelector('#scan-modal')
+const scanCloseBtn = document.querySelector('#scan-close-btn')
+const scanPlayersBar = document.querySelector('#scan-players')
+const scanAutoToggle = document.querySelector('#scan-auto-toggle')
+const scanModeTabs = document.querySelectorAll('.scan-mode-tab')
+const scanLiveStage = document.querySelector('#scan-live-stage')
+const scanVideo = document.querySelector('#scan-video')
+const scanGuideBox = document.querySelector('#scan-guide-box')
+const scanGrids = document.querySelectorAll('.scan-grid')
+const scanLevel = document.querySelector('#scan-level')
+const scanLevelDot = document.querySelector('#scan-level-dot')
+const scanStatusPill = document.querySelector('#scan-status-pill')
+const scanStatusText = document.querySelector('#scan-status-text')
+const scanTip = document.querySelector('#scan-tip')
+const scanCameraError = document.querySelector('#scan-camera-error')
+const scanCameraErrorMsg = document.querySelector('#scan-camera-error-msg')
+const scanPickFallbackBtn = document.querySelector('#scan-pick-fallback-btn')
+const scanControls = document.querySelector('#scan-controls')
+const scanFileInput = document.querySelector('#scan-file-input')
+const scanShutterBtn = document.querySelector('#scan-shutter-btn')
+const scanRingFg = document.querySelector('#scan-ring-fg')
+const scanRetryCamBtn = document.querySelector('#scan-retry-cam-btn')
+const scanReview = document.querySelector('#scan-review')
+const scanReviewImg = document.querySelector('#scan-review-img')
+const scanReviewLoading = document.querySelector('#scan-review-loading')
+const scanReviewBanner = document.querySelector('#scan-review-banner')
+const scanReviewFields = document.querySelector('#scan-review-fields')
+const scanRetakeBtn = document.querySelector('#scan-retake-btn')
+const scanReanalyzeBtn = document.querySelector('#scan-reanalyze-btn')
+const scanApplyBtn = document.querySelector('#scan-apply-btn')
+
+let scanStream = null
+let scanPlayerIdx = 0
+let scanMode = 'round1' // 'round1' | 'round2'
+let scanAutoEnabled = true
+let scanAnalyzeTimer = null
+let scanOrientationActive = false
+let scanTiltBeta = 0
+let scanTiltGamma = 0
+let scanPrevFrame = null
+let scanSteadySince = null
+let scanCapturing = false
+let scanLastZones = null
+let scanDraft = null
+let scanDoneMap = {} // { `${playerIdx}_round1`: true, ... }
+let scanAnalysisCanvas = null
+let scanAnalysisCtx = null
+
+function computeCultureSets(symbols) {
+    const valid = Object.keys(CULTURE_LABEL_TH)
+    const counts = {}
+    const list = []
+    ;(Array.isArray(symbols) ? symbols : []).forEach(sym => {
+        if (!valid.includes(sym)) return
+        counts[sym] = (counts[sym] || 0) + 1
+        list.push(sym)
+    })
+    let culture1 = 0
+    let culture2 = 0
+    Object.values(counts).forEach(c => {
+        if (c >= 1) culture1 += 1
+        if (c >= 2) culture2 += 1
+    })
+    return {
+        culture1: Math.min(8, culture1),
+        culture2: Math.min(8, culture2),
+        counts,
+        list
+    }
+}
+
+function playScanShutterSound() {
+    try {
+        const ctx = unlockOrderAudio()
+        if (!ctx || ctx.state !== 'running') return
+        const t = ctx.currentTime
+        const osc = ctx.createOscillator()
+        const gain = ctx.createGain()
+        osc.type = 'triangle'
+        osc.frequency.setValueAtTime(1100, t)
+        osc.frequency.exponentialRampToValueAtTime(280, t + 0.06)
+        gain.gain.setValueAtTime(0.14, t)
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.07)
+        osc.connect(gain)
+        gain.connect(ctx.destination)
+        osc.start(t)
+        osc.stop(t + 0.08)
+    } catch {}
+}
+
+function setScanRingProgress(frac) {
+    if (!scanRingFg) return
+    const clamped = Math.max(0, Math.min(1, frac))
+    scanRingFg.style.strokeDashoffset = String(SCAN_RING_CIRCUMFERENCE * (1 - clamped))
+    if (scanShutterBtn) {
+        scanShutterBtn.classList.toggle('is-countdown', clamped > 0.02)
+    }
+}
+
+function setScanStatus(text, tone = '') {
+    if (scanStatusText) scanStatusText.innerText = text
+    if (scanStatusPill) {
+        scanStatusPill.classList.remove('is-ok', 'is-warn')
+        if (tone === 'ok') scanStatusPill.classList.add('is-ok')
+        else if (tone === 'warn') scanStatusPill.classList.add('is-warn')
+    }
+}
+
+function renderScanPlayers() {
+    if (!scanPlayersBar) return
+    scanPlayersBar.innerHTML = ''
+    activePlayers.forEach((p, idx) => {
+        const chip = document.createElement('button')
+        chip.type = 'button'
+        chip.className = 'scan-player-chip'
+        chip.style.setProperty('--chip-accent', COLOR_META[p.color]?.hex || '#e09132')
+        if (idx === scanPlayerIdx) chip.classList.add('is-active')
+        if (scanDoneMap[`${idx}_round1`] && scanDoneMap[`${idx}_round2`]) {
+            chip.classList.add('is-done')
+        }
+        const dot = document.createElement('span')
+        dot.className = 'scan-chip-dot'
+        const name = document.createElement('span')
+        name.innerText = p.name
+        chip.append(dot, name)
+        chip.addEventListener('click', () => {
+            scanPlayerIdx = idx
+            renderScanPlayers()
+            if (scanReview && !scanReview.hidden) {
+                returnToScanLive()
+            }
+        })
+        scanPlayersBar.appendChild(chip)
+    })
+}
+
+function setScanMode(mode) {
+    scanMode = mode === 'round2' ? 'round2' : 'round1'
+    scanModeTabs.forEach(tab => {
+        const isActive = tab.dataset.scanMode === scanMode
+        tab.classList.toggle('is-active', isActive)
+        tab.setAttribute('aria-selected', String(isActive))
+    })
+    if (scanGuideBox) scanGuideBox.dataset.mode = scanMode
+    scanGrids.forEach(grid => {
+        grid.hidden = grid.dataset.grid !== scanMode
+    })
+    if (scanTip) {
+        scanTip.innerText = scanMode === 'round1'
+            ? 'วางบนโต๊ะโล่งๆ · เอาอาหารออก · หงายเลขเครื่องมือ · ถ่ายจากด้านบนตรงๆ'
+            : 'บน 1/3 การ์ดเขียว · ล่าง 2/3 การ์ดทราย · เห็นครึ่งล่างครบทุกใบ · ระวังแสงสะท้อน'
+    }
+    scanSteadySince = null
+    setScanRingProgress(0)
+    if (scanReview && !scanReview.hidden) {
+        returnToScanLive()
+    }
+}
+
+function handleScanOrientation(e) {
+    if (typeof e.beta !== 'number' || typeof e.gamma !== 'number') return
+    scanOrientationActive = true
+    scanTiltBeta = e.beta
+    scanTiltGamma = e.gamma
+    if (scanLevel) scanLevel.hidden = false
+    if (scanLevelDot) {
+        const dx = Math.max(-16, Math.min(16, (e.gamma / 30) * 16))
+        const dy = Math.max(-16, Math.min(16, (e.beta / 30) * 16))
+        scanLevelDot.style.transform = `translate(calc(-50% + ${dx.toFixed(1)}px), calc(-50% + ${dy.toFixed(1)}px))`
+    }
+}
+
+async function startScanOrientation() {
+    scanOrientationActive = false
+    if (typeof window.DeviceOrientationEvent === 'undefined') return
+    try {
+        if (typeof DeviceOrientationEvent.requestPermission === 'function') {
+            const res = await DeviceOrientationEvent.requestPermission()
+            if (res !== 'granted') return
+        }
+        window.addEventListener('deviceorientation', handleScanOrientation, { passive: true })
+    } catch {}
+}
+
+function stopScanOrientation() {
+    window.removeEventListener('deviceorientation', handleScanOrientation)
+    scanOrientationActive = false
+    if (scanLevel) scanLevel.hidden = true
+}
+
+function stopScanCamera() {
+    if (scanAnalyzeTimer) {
+        clearInterval(scanAnalyzeTimer)
+        scanAnalyzeTimer = null
+    }
+    stopScanOrientation()
+    if (scanStream) {
+        scanStream.getTracks().forEach(t => t.stop())
+        scanStream = null
+    }
+    if (scanVideo) {
+        scanVideo.srcObject = null
+    }
+    scanPrevFrame = null
+    scanSteadySince = null
+    setScanRingProgress(0)
+    if (scanGuideBox) scanGuideBox.classList.remove('is-ready')
+}
+
+async function startScanCamera() {
+    stopScanCamera()
+    if (scanCameraError) scanCameraError.hidden = true
+    setScanStatus('กำลังเปิดกล้อง...')
+
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        if (scanCameraError) scanCameraError.hidden = false
+        if (scanCameraErrorMsg) {
+            scanCameraErrorMsg.innerText = 'เบราว์เซอร์นี้ไม่รองรับการเปิดกล้องโดยตรง กรุณาใช้ปุ่มเลือกรูปจากเครื่อง'
+        }
+        setScanStatus('ไม่สามารถเปิดกล้องได้', 'warn')
+        return
+    }
+
+    try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+            video: {
+                facingMode: { ideal: 'environment' },
+                width: { ideal: 1920 },
+                height: { ideal: 1080 }
+            },
+            audio: false
+        })
+        if (!scanModal || scanModal.hidden) {
+            stream.getTracks().forEach(t => t.stop())
+            return
+        }
+        scanStream = stream
+        if (scanVideo) {
+            scanVideo.srcObject = stream
+            await scanVideo.play().catch(() => {})
+        }
+        startScanOrientation()
+        setScanStatus('จัดของให้ตรงกรอบแล้วถือให้นิ่ง')
+        startScanAnalyzer()
+    } catch (err) {
+        if (scanCameraError) scanCameraError.hidden = false
+        if (scanCameraErrorMsg) {
+            scanCameraErrorMsg.innerText = err?.name === 'NotAllowedError'
+                ? 'ไม่ได้รับสิทธิ์ใช้กล้อง กรุณาอนุญาตกล้องหรือเลือกรูปจากอัลบั้ม'
+                : 'เปิดกล้องไม่สำเร็จ กรุณาลองใหม่หรือเลือกรูปจากอัลบั้ม'
+        }
+        setScanStatus('กรุณาอนุญาตกล้องหรือเลือกรูป', 'warn')
+    }
+}
+
+function analyzeScanFrame() {
+    if (!scanStream || !scanVideo || scanVideo.readyState < 2 || scanCapturing) return
+    if (scanReview && !scanReview.hidden) return
+
+    const vw = scanVideo.videoWidth
+    const vh = scanVideo.videoHeight
+    if (!vw || !vh) return
+
+    if (!scanAnalysisCanvas) {
+        scanAnalysisCanvas = document.createElement('canvas')
+        scanAnalysisCanvas.width = 160
+        scanAnalysisCanvas.height = 120
+        scanAnalysisCtx = scanAnalysisCanvas.getContext('2d', { willReadFrequently: true })
+    }
+    if (!scanAnalysisCtx) return
+
+    const cw = 160
+    const ch = 120
+    const crop = getGuideCropRect(vw, vh, scanLiveStage, scanGuideBox)
+    scanAnalysisCtx.drawImage(scanVideo, crop.sx, crop.sy, crop.sw, crop.sh, 0, 0, cw, ch)
+    const imgData = scanAnalysisCtx.getImageData(0, 0, cw, ch).data
+    const pixelCount = cw * ch
+    const gray = new Float32Array(pixelCount)
+
+    let sumLuma = 0
+    let glareCount = 0
+    let diffSum = 0
+
+    for (let i = 0; i < pixelCount; i++) {
+        const p = i * 4
+        const l = 0.299 * imgData[p] + 0.587 * imgData[p + 1] + 0.114 * imgData[p + 2]
+        gray[i] = l
+        sumLuma += l
+        if (l > 248) glareCount++
+        if (scanPrevFrame) {
+            diffSum += Math.abs(l - scanPrevFrame[i])
+        }
+    }
+
+    const meanLuma = sumLuma / pixelCount
+    const glareRatio = glareCount / pixelCount
+    const meanDiff = scanPrevFrame ? diffSum / pixelCount : 99
+    scanPrevFrame = gray
+
+    // Lightweight Laplacian variance (sharpness) + border edge density
+    let lapSum = 0
+    let lapSq = 0
+    let lapCount = 0
+    let borderGrad = 0
+    let borderCount = 0
+    const bx = Math.floor(cw * 0.05)
+    const by = Math.floor(ch * 0.05)
+
+    for (let y = 1; y < ch - 1; y += 2) {
+        for (let x = 1; x < cw - 1; x += 2) {
+            const idx = y * cw + x
+            const lap = -4 * gray[idx] + gray[idx - 1] + gray[idx + 1] + gray[idx - cw] + gray[idx + cw]
+            lapSum += lap
+            lapSq += lap * lap
+            lapCount++
+            if (x < bx || x >= cw - bx || y < by || y >= ch - by) {
+                borderGrad += Math.abs(gray[idx + 1] - gray[idx - 1]) + Math.abs(gray[idx + cw] - gray[idx - cw])
+                borderCount++
+            }
+        }
+    }
+    const lapMean = lapSum / Math.max(1, lapCount)
+    const sharpness = lapSq / Math.max(1, lapCount) - lapMean * lapMean
+    const borderBusy = borderGrad / Math.max(1, borderCount)
+
+    // Prioritize a single clear live instruction
+    let message = ''
+    let tone = 'warn'
+    let ready = false
+
+    // 1. Tilt check (when gyroscope is available and phone is roughly overhead)
+    const isNearFlat = Math.abs(scanTiltBeta) < 65 && Math.abs(scanTiltGamma) < 65
+    if (scanOrientationActive && isNearFlat && (Math.abs(scanTiltBeta) > 15 || Math.abs(scanTiltGamma) > 15)) {
+        if (Math.abs(scanTiltBeta) >= Math.abs(scanTiltGamma)) {
+            message = scanTiltBeta > 0 ? 'เอียงกล้องไปด้านหน้าอีกนิด' : 'เอียงกล้องเข้าหาตัวอีกนิด'
+        } else {
+            message = scanTiltGamma > 0 ? 'เอียงกล้องไปทางซ้ายอีกนิด' : 'เอียงกล้องไปทางขวาอีกนิด'
+        }
+    } else if (meanLuma < 48) {
+        message = 'แสงน้อยเกินไป ลองเพิ่มแสงบนโต๊ะ'
+    } else if (meanLuma > 235) {
+        message = 'แสงจ้าเกินไป ลองขยับหลบไฟ'
+    } else if (scanMode === 'round2' && glareRatio > 0.08) {
+        message = 'มีแสงสะท้อนบนซองการ์ด ลองขยับมุมไฟนิดนึง'
+    } else if (sharpness < 55) {
+        message = 'ภาพยังไม่ชัด ลองขยับขึ้น/ลงช้าๆ'
+    } else if (borderBusy > 38) {
+        message = 'มีของชิดขอบกรอบ ขยับออกห่างอีกนิด'
+    } else if (meanDiff > 5.5) {
+        message = 'ถือให้นิ่งสักครู่...'
+    } else {
+        ready = true
+        tone = 'ok'
+        message = scanAutoEnabled ? 'มุมพอดีแล้ว! กำลังถ่ายอัตโนมัติ...' : 'มุมพอดีแล้ว กดชัตเตอร์ได้เลย'
+    }
+
+    setScanStatus(message, tone)
+    if (scanGuideBox) scanGuideBox.classList.toggle('is-ready', ready)
+
+    if (ready && scanAutoEnabled) {
+        const now = performance.now()
+        if (!scanSteadySince) scanSteadySince = now
+        const frac = (now - scanSteadySince) / SCAN_AUTO_HOLD_MS
+        setScanRingProgress(frac)
+        if (frac >= 1) {
+            scanSteadySince = null
+            setScanRingProgress(0)
+            captureFromVideo(true)
+        }
+    } else {
+        scanSteadySince = null
+        setScanRingProgress(0)
+    }
+}
+
+function startScanAnalyzer() {
+    if (scanAnalyzeTimer) clearInterval(scanAnalyzeTimer)
+    scanAnalyzeTimer = setInterval(analyzeScanFrame, 100)
+}
+
+function getGuideCropRect(srcW, srcH, containerEl, guideEl) {
+    if (!containerEl || !guideEl) {
+        return { sx: 0, sy: 0, sw: srcW, sh: srcH }
+    }
+    const stageRect = containerEl.getBoundingClientRect()
+    const guideRect = guideEl.getBoundingClientRect()
+    if (!stageRect.width || !stageRect.height || !guideRect.width || !guideRect.height) {
+        return { sx: 0, sy: 0, sw: srcW, sh: srcH }
+    }
+    const srcAspect = srcW / srcH
+    const dstAspect = stageRect.width / stageRect.height
+    let scale, offsetX = 0, offsetY = 0
+    if (srcAspect > dstAspect) {
+        scale = stageRect.height / srcH
+        offsetX = (srcW * scale - stageRect.width) / 2
+    } else {
+        scale = stageRect.width / srcW
+        offsetY = (srcH * scale - stageRect.height) / 2
+    }
+    const sx = Math.max(0, (guideRect.left - stageRect.left + offsetX) / scale)
+    const sy = Math.max(0, (guideRect.top - stageRect.top + offsetY) / scale)
+    const sw = Math.min(srcW - sx, guideRect.width / scale)
+    const sh = Math.min(srcH - sy, guideRect.height / scale)
+    return { sx, sy, sw: Math.max(1, sw), sh: Math.max(1, sh) }
+}
+
+function cropSourceToDataUrl(source, sx, sy, sw, sh, maxDim, quality = 0.86) {
+    const scale = Math.min(1, maxDim / Math.max(sw, sh))
+    const outW = Math.max(1, Math.round(sw * scale))
+    const outH = Math.max(1, Math.round(sh * scale))
+    const canvas = document.createElement('canvas')
+    canvas.width = outW
+    canvas.height = outH
+    const ctx = canvas.getContext('2d')
+    ctx.drawImage(source, sx, sy, sw, sh, 0, 0, outW, outH)
+    return canvas.toDataURL('image/jpeg', quality)
+}
+
+function buildCroppedPackage(source, cropRect, mode) {
+    const zones = {}
+    const zoneDefs = SCAN_ZONES[mode]
+    for (const z of zoneDefs) {
+        zones[z.key] = cropSourceToDataUrl(
+            source,
+            cropRect.sx + z.x * cropRect.sw,
+            cropRect.sy + z.y * cropRect.sh,
+            z.w * cropRect.sw,
+            z.h * cropRect.sh,
+            z.maxDim,
+            0.86
+        )
+    }
+    const previewUrl = cropSourceToDataUrl(source, cropRect.sx, cropRect.sy, cropRect.sw, cropRect.sh, 1080, 0.84)
+    return { zones, previewUrl }
+}
+
+function createInitialScanDraft(mode, playerIdx) {
+    ensureEndScoresState()
+    const s = endScoresState[playerIdx] || createEmptyEndScore()
+    if (mode === 'round1') {
+        return {
+            mode,
+            wood: 0,
+            clay: 0,
+            stone: 0,
+            gold: 0,
+            toolsList: [],
+            toolTotal: s.toolTotal,
+            workers: s.workerCount,
+            huts: s.hutCount,
+            farmLevel: s.farmLevel,
+            uncertain: {}
+        }
+    }
+    return {
+        mode,
+        cultureList: [],
+        culture1: s.culture1,
+        culture2: s.culture2,
+        farmers: s.farmers,
+        tools: s.tools,
+        builders: s.builders,
+        shamans: s.shamans,
+        uncertain: {}
+    }
+}
+
+function validateScanDraft(draft) {
+    const notes = { ...(draft.uncertain || {}) }
+    const addNote = (field, msg) => {
+        if (!notes[field]) notes[field] = msg
+    }
+    if (draft.mode === 'round1') {
+        if (draft.wood > 28) addNote('wood', 'ปกติทั้งเกมมีไม้ไม่เกิน 28 ชิ้น')
+        if (draft.clay > 18) addNote('clay', 'ปกติทั้งเกมมีดินไม่เกิน 18 ชิ้น')
+        if (draft.stone > 12) addNote('stone', 'ปกติทั้งเกมมีหินไม่เกิน 12 ชิ้น')
+        if (draft.gold > 10) addNote('gold', 'ปกติทั้งเกมมีทองไม่เกิน 10 ชิ้น')
+        if (draft.toolTotal > 12) addNote('toolTotal', 'เครื่องมือปกติรวมไม่เกิน 12')
+        if (draft.workers > 0 && (draft.workers < 5 || draft.workers > 10)) {
+            addNote('workers', 'คนงานปกติอยู่ช่วง 5–10 ตัว')
+        }
+        if (draft.huts > 28) addNote('huts', 'อาคารปกติทั้งเกมไม่เกิน 28 ใบ')
+        if (draft.farmLevel > 10) addNote('farmLevel', 'ระดับเกษตรกรรมสูงสุด 10')
+    } else {
+        if (draft.culture1 > 8 || draft.culture2 > 8) addNote('culture', 'สัญลักษณ์การ์ดเขียวมีไม่เกิน 8 แบบ')
+    }
+    return notes
+}
+
+function renderMiniStepper(field, label, value, max, opts = {}) {
+    const { sub = '', note = '', wide = false } = opts
+    const cardCls = `scan-field-card${wide ? ' is-wide' : ''}${note ? ' is-uncertain' : ''}`
+    return `
+        <div class="${cardCls}" data-scan-field="${field}">
+            <span class="scan-field-label">${label}</span>
+            <div class="scan-mini-stepper">
+                <button type="button" data-scan-delta="-1" data-scan-target="${field}" data-scan-max="${max}" aria-label="ลด ${label}">−</button>
+                <span>${value}</span>
+                <button type="button" data-scan-delta="1" data-scan-target="${field}" data-scan-max="${max}" aria-label="เพิ่ม ${label}">+</button>
+            </div>
+            ${sub ? `<span class="scan-field-sub">${sub}</span>` : ''}
+            ${note ? `<span class="scan-field-note">⚠ ${note}</span>` : ''}
+        </div>
+    `
+}
+
+function renderScanReviewFields() {
+    if (!scanReviewFields || !scanDraft) return
+    const notes = validateScanDraft(scanDraft)
+    if (scanDraft.mode === 'round1') {
+        const resTotal = scanDraft.wood + scanDraft.clay + scanDraft.stone + scanDraft.gold
+        const toolSub = scanDraft.toolsList.length
+            ? `ไทล์ที่อ่านได้: [${scanDraft.toolsList.join(', ')}]`
+            : 'หงายด้านตัวเลข 1–4'
+        scanReviewFields.innerHTML = [
+            renderMiniStepper('wood', 'ไม้ (Wood)', scanDraft.wood, 40, { note: notes.wood }),
+            renderMiniStepper('clay', 'ดิน (Clay)', scanDraft.clay, 30, { note: notes.clay }),
+            renderMiniStepper('stone', 'หิน (Stone)', scanDraft.stone, 20, { note: notes.stone }),
+            renderMiniStepper('gold', 'ทอง (Gold)', scanDraft.gold, 20, { note: notes.gold }),
+            `<div class="scan-field-card is-wide">
+                <span class="scan-field-label">รวมทรัพยากรคงเหลือ = ${resTotal} VP</span>
+                <span class="scan-field-sub">ไม้ ${scanDraft.wood} + ดิน ${scanDraft.clay} + หิน ${scanDraft.stone} + ทอง ${scanDraft.gold} (ไม่รวมอาหาร)</span>
+            </div>`,
+            renderMiniStepper('toolTotal', 'ค่าเครื่องมือรวม', scanDraft.toolTotal, 12, { sub: toolSub, note: notes.toolTotal }),
+            renderMiniStepper('workers', 'คนงานทั้งหมด', scanDraft.workers, 10, { sub: 'ปกติ 5–10 ตัว', note: notes.workers }),
+            renderMiniStepper('huts', 'บ้าน/อาคาร', scanDraft.huts, 28, { sub: 'จำนวนไทล์', note: notes.huts }),
+            renderMiniStepper('farmLevel', 'ระดับข้าว (เกษตรกรรม)', scanDraft.farmLevel, 10, { sub: 'กรอกเองจากกระดานหลัก', note: notes.farmLevel })
+        ].join('')
+    } else {
+        const chipsHTML = scanDraft.cultureList.length
+            ? `<div class="scan-symbol-chips">${scanDraft.cultureList.map(s => `<span class="scan-symbol-chip">${CULTURE_LABEL_TH[s] || s}</span>`).join('')}</div>`
+            : '<span class="scan-field-sub">ยังไม่พบการ์ดเขียว (ปรับเลขได้เองด้านล่าง)</span>'
+        const greenPts = scanDraft.culture1 * scanDraft.culture1 + scanDraft.culture2 * scanDraft.culture2
+        scanReviewFields.innerHTML = [
+            `<div class="scan-field-card is-wide${notes.culture ? ' is-uncertain' : ''}">
+                <span class="scan-field-label">สัญลักษณ์การ์ดเขียว (${scanDraft.culture1}² + ${scanDraft.culture2}² = ${greenPts} VP)</span>
+                ${chipsHTML}
+                ${notes.culture ? `<span class="scan-field-note">⚠ ${notes.culture}</span>` : ''}
+            </div>`,
+            renderMiniStepper('culture1', 'ชุดที่ 1 (ไม่ซ้ำ)', scanDraft.culture1, 8, { sub: `${scanDraft.culture1}² = ${scanDraft.culture1 * scanDraft.culture1} VP` }),
+            renderMiniStepper('culture2', 'ชุดที่ 2 (ซ้ำ)', scanDraft.culture2, 8, { sub: `${scanDraft.culture2}² = ${scanDraft.culture2 * scanDraft.culture2} VP` }),
+            renderMiniStepper('farmers', 'ชาวนา (Farmers)', scanDraft.farmers, 12, { note: notes.farmers }),
+            renderMiniStepper('tools', 'คนทำเครื่องมือ', scanDraft.tools, 12, { note: notes.tools }),
+            renderMiniStepper('builders', 'ช่างก่อสร้าง', scanDraft.builders, 12, { note: notes.builders }),
+            renderMiniStepper('shamans', 'หมอผี (Shamans)', scanDraft.shamans, 12, { note: notes.shamans })
+        ].join('')
+    }
+
+    if (scanApplyBtn) {
+        if (scanMode === 'round1') {
+            scanApplyBtn.innerText = 'บันทึก & ไปรอบที่ 2'
+        } else {
+            const nextPlayer = activePlayers[scanPlayerIdx + 1]
+            scanApplyBtn.innerText = nextPlayer
+                ? `บันทึก & สแกน ${nextPlayer.name}`
+                : 'บันทึก & ปิดกล้อง'
+        }
+    }
+}
+
+function setScanReviewBanner(text, tone = '') {
+    if (!scanReviewBanner) return
+    if (!text) {
+        scanReviewBanner.hidden = true
+        return
+    }
+    scanReviewBanner.hidden = false
+    scanReviewBanner.className = `scan-review-banner${tone ? ` is-${tone}` : ''}`
+    scanReviewBanner.innerText = text
+}
+
+async function analyzeCapturedZones(zones, mode) {
+    if (scanReviewLoading) scanReviewLoading.hidden = false
+    if (scanReanalyzeBtn) scanReanalyzeBtn.hidden = true
+    setScanReviewBanner('')
+
+    try {
+        const res = await fetch('/.netlify/functions/score-scan', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ mode, zones })
+        })
+        const json = await res.json().catch(() => ({}))
+        if (!res.ok || !json?.ok) {
+            const msg = res.status === 404
+                ? 'ยังไม่พบ Netlify Function (ต้องรันผ่าน netlify dev หรือ deploy บน Netlify) — สามารถกรอก/แก้ตัวเลขด้านล่างเทียบกับรูปได้เลย'
+                : (json?.error || `วิเคราะห์ไม่สำเร็จ (${res.status}) — กรอกหรือแก้ตัวเลขเองได้ด้านล่าง`)
+            setScanReviewBanner(msg, 'error')
+            if (scanReanalyzeBtn) scanReanalyzeBtn.hidden = false
+            return
+        }
+
+        const data = json.data || {}
+        const uncertainMap = {}
+        ;(Array.isArray(data.uncertain) ? data.uncertain : []).forEach(u => {
+            if (!u?.field || !u?.reason) return
+            const key = u.field === 'tools' && mode === 'round1' ? 'toolTotal' : u.field
+            uncertainMap[key] = uncertainMap[key] ? `${uncertainMap[key]} · ${u.reason}` : u.reason
+        })
+
+        if (mode === 'round1') {
+            const toolsList = Array.isArray(data.tools) ? data.tools : []
+            const sumTools = Math.min(12, toolsList.reduce((acc, n) => acc + (Number(n) || 0), 0))
+            scanDraft = {
+                ...scanDraft,
+                wood: Number(data.wood) || 0,
+                clay: Number(data.clay) || 0,
+                stone: Number(data.stone) || 0,
+                gold: Number(data.gold) || 0,
+                toolsList,
+                toolTotal: sumTools,
+                workers: Number(data.workers) || 0,
+                huts: Number(data.huts) || 0,
+                uncertain: uncertainMap
+            }
+        } else {
+            const sets = computeCultureSets(data.culture)
+            const mCounts = { farmers: 0, tools: 0, builders: 0, shamans: 0 }
+            ;(Array.isArray(data.multipliers) ? data.multipliers : []).forEach(m => {
+                if (m && Object.prototype.hasOwnProperty.call(mCounts, m.type)) {
+                    mCounts[m.type] += Number(m.count) || 0
+                }
+            })
+            scanDraft = {
+                ...scanDraft,
+                cultureList: sets.list,
+                culture1: sets.culture1,
+                culture2: sets.culture2,
+                farmers: Math.min(12, mCounts.farmers),
+                tools: Math.min(12, mCounts.tools),
+                builders: Math.min(12, mCounts.builders),
+                shamans: Math.min(12, mCounts.shamans),
+                uncertain: uncertainMap
+            }
+        }
+
+        const warnCount = Object.keys(validateScanDraft(scanDraft)).length
+        setScanReviewBanner(
+            warnCount > 0
+                ? `AI วิเคราะห์เสร็จแล้ว — มี ${warnCount} ช่องที่ควรตรวจสอบ (กรอบสีส้ม)`
+                : 'AI วิเคราะห์เสร็จแล้ว ตรวจความถูกต้องเทียบกับรูปแล้วกดบันทึกได้เลย',
+            warnCount > 0 ? '' : 'ok'
+        )
+        if (scanReanalyzeBtn) scanReanalyzeBtn.hidden = false
+    } catch {
+        setScanReviewBanner('เชื่อมต่อระบบวิเคราะห์ไม่ได้ (เน็ตหลุดหรือเปิดไฟล์แบบ local) — กรอกหรือแก้ตัวเลขเทียบกับรูปด้านล่างได้เลย', 'error')
+        if (scanReanalyzeBtn) scanReanalyzeBtn.hidden = false
+    } finally {
+        if (scanReviewLoading) scanReviewLoading.hidden = true
+        renderScanReviewFields()
+    }
+}
+
+function enterScanReview(pkg) {
+    scanLastZones = pkg.zones
+    scanDraft = createInitialScanDraft(scanMode, scanPlayerIdx)
+    if (scanReviewImg) scanReviewImg.src = pkg.previewUrl
+    if (scanLiveStage) scanLiveStage.hidden = true
+    if (scanControls) scanControls.hidden = true
+    if (scanReview) scanReview.hidden = false
+    renderScanReviewFields()
+    analyzeCapturedZones(pkg.zones, scanMode)
+}
+
+function returnToScanLive() {
+    if (scanReview) scanReview.hidden = true
+    if (scanLiveStage) scanLiveStage.hidden = false
+    if (scanControls) scanControls.hidden = false
+    scanCapturing = false
+    scanSteadySince = null
+    setScanRingProgress(0)
+    if (!scanStream) {
+        startScanCamera()
+    }
+}
+
+function captureFromVideo(isAuto = false) {
+    if (!scanStream || !scanVideo || scanVideo.readyState < 2 || scanCapturing) return
+    scanCapturing = true
+    if (isAuto && navigator.vibrate) {
+        try { navigator.vibrate(40) } catch {}
+    }
+    playScanShutterSound()
+    const crop = getGuideCropRect(scanVideo.videoWidth, scanVideo.videoHeight, scanLiveStage, scanGuideBox)
+    const pkg = buildCroppedPackage(scanVideo, crop, scanMode)
+    enterScanReview(pkg)
+}
+
+function handleScanFilePick(file) {
+    if (!file) return
+    const reader = new FileReader()
+    reader.onload = () => {
+        const img = new Image()
+        img.onload = () => {
+            const crop = { sx: 0, sy: 0, sw: img.naturalWidth, sh: img.naturalHeight }
+            const pkg = buildCroppedPackage(img, crop, scanMode)
+            enterScanReview(pkg)
+        }
+        img.src = String(reader.result || '')
+    }
+    reader.readAsDataURL(file)
+}
+
+function applyScanDraftToPlayer() {
+    if (!scanDraft) return
+    ensureEndScoresState()
+    const target = endScoresState[scanPlayerIdx]
+    if (!target) return
+    if (scanDraft.mode === 'round1') {
+        target.resources = Math.min(99, scanDraft.wood + scanDraft.clay + scanDraft.stone + scanDraft.gold)
+        target.toolTotal = Math.min(12, Math.max(0, scanDraft.toolTotal))
+        target.workerCount = Math.min(10, Math.max(0, scanDraft.workers))
+        target.hutCount = Math.min(28, Math.max(0, scanDraft.huts))
+        target.farmLevel = Math.min(10, Math.max(0, scanDraft.farmLevel))
+        scanDoneMap[`${scanPlayerIdx}_round1`] = true
+        showToast(`บันทึกข้อมูลรอบ 1 ของ ${activePlayers[scanPlayerIdx].name} แล้ว`, { color: activePlayers[scanPlayerIdx].color })
+        setScanMode('round2')
+        renderScanPlayers()
+    } else {
+        target.culture1 = Math.min(8, Math.max(0, scanDraft.culture1))
+        target.culture2 = Math.min(8, Math.max(0, scanDraft.culture2))
+        target.farmers = Math.min(12, Math.max(0, scanDraft.farmers))
+        target.tools = Math.min(12, Math.max(0, scanDraft.tools))
+        target.builders = Math.min(12, Math.max(0, scanDraft.builders))
+        target.shamans = Math.min(12, Math.max(0, scanDraft.shamans))
+        scanDoneMap[`${scanPlayerIdx}_round2`] = true
+        showToast(`บันทึกการ์ดของ ${activePlayers[scanPlayerIdx].name} แล้ว`, { color: activePlayers[scanPlayerIdx].color })
+
+        const nextIdx = scanPlayerIdx + 1
+        if (nextIdx < activePlayers.length) {
+            scanPlayerIdx = nextIdx
+            setScanMode('round1')
+            renderScanPlayers()
+        } else {
+            closeScanModal()
+            endViewMode = 'step'
+            renderEndScoringPage()
+        }
+    }
+    renderEndScoringPage()
+}
+
+function openScanModal() {
+    if (!scanModal) return
+    ensureEndScoresState()
+    if (activePlayers.length === 0) return
+    scanPlayerIdx = 0
+    scanModal.hidden = false
+    document.body.style.overflow = 'hidden'
+    renderScanPlayers()
+    setScanMode('round1')
+    startScanCamera()
+}
+
+function closeScanModal() {
+    if (!scanModal || scanModal.hidden) return
+    stopScanCamera()
+    scanModal.hidden = true
+    document.body.style.overflow = ''
+    scanCapturing = false
+    scanDraft = null
+    scanLastZones = null
+}
+
+if (endCameraBtn) endCameraBtn.addEventListener('click', openScanModal)
+if (scanCloseBtn) scanCloseBtn.addEventListener('click', closeScanModal)
+if (scanShutterBtn) scanShutterBtn.addEventListener('click', () => captureFromVideo(false))
+if (scanRetryCamBtn) scanRetryCamBtn.addEventListener('click', startScanCamera)
+if (scanPickFallbackBtn) scanPickFallbackBtn.addEventListener('click', () => scanFileInput?.click())
+if (scanRetakeBtn) scanRetakeBtn.addEventListener('click', returnToScanLive)
+if (scanReanalyzeBtn) {
+    scanReanalyzeBtn.addEventListener('click', () => {
+        if (scanLastZones && scanDraft) analyzeCapturedZones(scanLastZones, scanDraft.mode)
+    })
+}
+if (scanApplyBtn) scanApplyBtn.addEventListener('click', applyScanDraftToPlayer)
+
+if (scanAutoToggle) {
+    scanAutoToggle.addEventListener('click', () => {
+        scanAutoEnabled = !scanAutoEnabled
+        scanAutoToggle.classList.toggle('is-on', scanAutoEnabled)
+        scanAutoToggle.setAttribute('aria-pressed', String(scanAutoEnabled))
+        scanSteadySince = null
+        setScanRingProgress(0)
+    })
+}
+
+scanModeTabs.forEach(tab => {
+    tab.addEventListener('click', () => setScanMode(tab.dataset.scanMode))
+})
+
+if (scanFileInput) {
+    scanFileInput.addEventListener('change', () => {
+        const file = scanFileInput.files?.[0]
+        if (file) handleScanFilePick(file)
+        scanFileInput.value = ''
+    })
+}
+
+if (scanReviewFields) {
+    scanReviewFields.addEventListener('click', (e) => {
+        const btn = e.target.closest('button[data-scan-target]')
+        if (!btn || !scanDraft) return
+        const field = btn.dataset.scanTarget
+        const delta = Number(btn.dataset.scanDelta) || 0
+        const max = Number(btn.dataset.scanMax) || 99
+        scanDraft[field] = Math.max(0, Math.min(max, (scanDraft[field] || 0) + delta))
+        if (scanDraft.uncertain && scanDraft.uncertain[field]) {
+            delete scanDraft.uncertain[field]
+        }
+        renderScanReviewFields()
+    })
+}
+
 
 

@@ -735,6 +735,13 @@
                     <h1 class="end-title" id="end-title">จบเกม &amp; นับคะแนนสุดท้าย</h1>
                 </div>
                 <div class="end-header-actions">
+                    <button type="button" class="end-btn-camera" id="end-camera-btn">
+                        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                            <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                            <circle cx="12" cy="13" r="4" stroke="currentColor" stroke-width="2"/>
+                        </svg>
+                        <span>โหมดกล้อง</span>
+                    </button>
                     <button type="button" class="end-btn-ghost" id="end-back-btn">
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
                             <path d="M19 12H5m0 0 6-6m-6 6 6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
@@ -792,6 +799,153 @@
             </div>
         </div>
     </section>
+
+    <div class="scan-modal" id="scan-modal" role="dialog" aria-modal="true" aria-label="โหมดกล้องสแกนคะแนน" hidden>
+        <div class="scan-topbar">
+            <button type="button" class="scan-icon-btn" id="scan-close-btn" aria-label="ปิดโหมดกล้อง">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                    <path d="M18 6 6 18M6 6l12 12" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+                </svg>
+            </button>
+
+            <div class="scan-players" id="scan-players" role="tablist" aria-label="เลือกผู้เล่น"></div>
+
+            <button type="button" class="scan-auto-toggle is-on" id="scan-auto-toggle" aria-pressed="true">
+                <span class="scan-auto-dot"></span>
+                <span>Auto</span>
+            </button>
+        </div>
+
+        <div class="scan-mode-bar" role="tablist" aria-label="เลือกรอบที่ถ่าย">
+            <button type="button" class="scan-mode-tab is-active" data-scan-mode="round1" role="tab" aria-selected="true">
+                <strong>รอบ 1</strong>
+                <span>ทรัพยากร · เครื่องมือ · คน · บ้าน</span>
+            </button>
+            <button type="button" class="scan-mode-tab" data-scan-mode="round2" role="tab" aria-selected="false">
+                <strong>รอบ 2</strong>
+                <span>การ์ดเขียว 1/3 · การ์ดทราย 2/3</span>
+            </button>
+        </div>
+
+        <!-- Live Camera View -->
+        <div class="scan-live-stage" id="scan-live-stage">
+            <video id="scan-video" class="scan-video" playsinline muted autoplay></video>
+            <img id="scan-fallback-img" class="scan-video" alt="" hidden>
+
+            <div class="scan-frame-wrap">
+                <div class="scan-guide-box" id="scan-guide-box" data-mode="round1">
+                    <!-- Round 1: 7 zones -->
+                    <div class="scan-grid scan-grid-r1" data-grid="round1">
+                        <div class="scan-zone" data-zone="wood">
+                            <span class="scan-zone-label"><img src="picture/wood.png" alt="">ไม้</span>
+                        </div>
+                        <div class="scan-zone" data-zone="clay">
+                            <span class="scan-zone-label"><img src="picture/clay.png" alt="">ดิน</span>
+                        </div>
+                        <div class="scan-zone" data-zone="stone">
+                            <span class="scan-zone-label"><img src="picture/stone.png" alt="">หิน</span>
+                        </div>
+                        <div class="scan-zone" data-zone="gold">
+                            <span class="scan-zone-label"><img src="picture/gold.png" alt="">ทอง</span>
+                        </div>
+                        <div class="scan-zone is-bottom" data-zone="tools">
+                            <span class="scan-zone-label">เครื่องมือ</span>
+                            <span class="scan-zone-sub">หงายเลข</span>
+                        </div>
+                        <div class="scan-zone is-bottom" data-zone="workers">
+                            <span class="scan-zone-label">คนงาน</span>
+                            <span class="scan-zone-sub">นับตัว</span>
+                        </div>
+                        <div class="scan-zone is-bottom" data-zone="huts">
+                            <span class="scan-zone-label">บ้าน/อาคาร</span>
+                            <span class="scan-zone-sub">นับไทล์</span>
+                        </div>
+                    </div>
+
+                    <!-- Round 2: 1/3 green, 2/3 sand -->
+                    <div class="scan-grid scan-grid-r2" data-grid="round2" hidden>
+                        <div class="scan-zone is-green" data-zone="culture">
+                            <span class="scan-zone-label">การ์ดพื้นเขียว (1/3)</span>
+                            <span class="scan-zone-sub">วางคละได้ · เห็นสัญลักษณ์ครึ่งล่าง</span>
+                        </div>
+                        <div class="scan-zone is-sand" data-zone="multipliers">
+                            <span class="scan-zone-label">การ์ดพื้นสีทราย (2/3)</span>
+                            <span class="scan-zone-sub">ชาวนา · เครื่องมือ · ก่อสร้าง · หมอผี (ไม่ปนไทล์บ้าน)</span>
+                        </div>
+                    </div>
+
+                    <!-- Bubble level crosshair -->
+                    <div class="scan-level" id="scan-level" aria-hidden="true" hidden>
+                        <div class="scan-level-ring">
+                            <span class="scan-level-dot" id="scan-level-dot"></span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="scan-hud">
+                <div class="scan-status-pill" id="scan-status-pill" aria-live="polite">
+                    <span class="scan-status-text" id="scan-status-text">กำลังเปิดกล้อง...</span>
+                </div>
+                <p class="scan-tip" id="scan-tip">วางบนโต๊ะโล่งๆ · เอาอาหารออก · ถ่ายจากด้านบนตรงๆ</p>
+            </div>
+
+            <div class="scan-camera-error" id="scan-camera-error" hidden>
+                <p id="scan-camera-error-msg">เปิดกล้องไม่สำเร็จ</p>
+                <button type="button" class="end-btn-primary" id="scan-pick-fallback-btn">เลือกรูปจากเครื่อง</button>
+            </div>
+        </div>
+
+        <!-- Bottom Capture Bar -->
+        <div class="scan-controls" id="scan-controls">
+            <label class="scan-side-btn" for="scan-file-input">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                    <rect x="3" y="3" width="18" height="18" rx="3" stroke="currentColor" stroke-width="2"/>
+                    <circle cx="8.5" cy="8.5" r="1.5" fill="currentColor"/>
+                    <path d="m21 15-5-5L5 21" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+                <span>อัลบั้ม</span>
+            </label>
+            <input type="file" id="scan-file-input" accept="image/*" hidden>
+
+            <button type="button" class="scan-shutter-btn" id="scan-shutter-btn" aria-label="ถ่ายรูป">
+                <svg class="scan-shutter-ring" viewBox="0 0 84 84" aria-hidden="true">
+                    <circle class="scan-ring-bg" cx="42" cy="42" r="38"/>
+                    <circle class="scan-ring-fg" id="scan-ring-fg" cx="42" cy="42" r="38"/>
+                </svg>
+                <span class="scan-shutter-core"></span>
+            </button>
+
+            <button type="button" class="scan-side-btn" id="scan-retry-cam-btn">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                    <path d="M21 12a9 9 0 1 1-2.64-6.36L21 8" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                    <path d="M21 3v5h-5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+                <span>เปิดกล้อง</span>
+            </button>
+        </div>
+
+        <!-- Review / Confirm Panel -->
+        <div class="scan-review" id="scan-review" hidden>
+            <div class="scan-review-preview">
+                <img id="scan-review-img" alt="ภาพที่ถ่ายสำหรับตรวจทาน">
+                <div class="scan-review-loading" id="scan-review-loading" hidden>
+                    <span class="scan-spinner" aria-hidden="true"></span>
+                    <span>กำลังส่งให้ Gemini วิเคราะห์...</span>
+                </div>
+            </div>
+
+            <div class="scan-review-body">
+                <div class="scan-review-banner" id="scan-review-banner" hidden></div>
+                <div class="scan-review-fields" id="scan-review-fields"></div>
+                <div class="scan-review-actions">
+                    <button type="button" class="end-btn-ghost" id="scan-retake-btn">ถ่ายใหม่</button>
+                    <button type="button" class="end-btn-secondary" id="scan-reanalyze-btn" hidden>วิเคราะห์อีกครั้ง</button>
+                    <button type="button" class="end-btn-primary" id="scan-apply-btn">บันทึก &amp; ไปต่อ</button>
+                </div>
+            </div>
+        </div>
+    </div>
 
     <div class="noti-container" aria-live="polite">
     </div>
