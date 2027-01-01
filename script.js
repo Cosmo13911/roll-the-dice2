@@ -3509,17 +3509,17 @@ const SCAN_RING_CIRCUMFERENCE = 238.76
 const SCAN_AUTO_HOLD_MS = 750
 const SCAN_ZONES = {
     round1: [
-        { key: 'resources', x: 0,   y: 0,    w: 1,   h: 0.24, maxDim: 1152 },
-        { key: 'tools',     x: 0,   y: 0.24, w: 0.5, h: 0.26, maxDim: 960 },
-        { key: 'workers',   x: 0.5, y: 0.24, w: 0.5, h: 0.26, maxDim: 960 },
-        { key: 'huts',      x: 0,   y: 0.5,  w: 1,   h: 0.5,  maxDim: 1280 }
+        { key: 'resources', x: 0,   y: 0,    w: 1,   h: 0.24, maxDim: 840 },
+        { key: 'tools',     x: 0,   y: 0.24, w: 0.5, h: 0.26, maxDim: 640 },
+        { key: 'workers',   x: 0.5, y: 0.24, w: 0.5, h: 0.26, maxDim: 640 },
+        { key: 'huts',      x: 0,   y: 0.5,  w: 1,   h: 0.5,  maxDim: 920 }
     ],
     round2: [
-        { key: 'culture',  x: 0,   y: 0, w: 0.2, h: 1, maxDim: 1200 },
-        { key: 'farmers',  x: 0.2, y: 0, w: 0.2, h: 1, maxDim: 1200 },
-        { key: 'tools',    x: 0.4, y: 0, w: 0.2, h: 1, maxDim: 1200 },
-        { key: 'builders', x: 0.6, y: 0, w: 0.2, h: 1, maxDim: 1200 },
-        { key: 'shamans',  x: 0.8, y: 0, w: 0.2, h: 1, maxDim: 1200 }
+        { key: 'culture',  x: 0,   y: 0, w: 0.2, h: 1, maxDim: 880 },
+        { key: 'farmers',  x: 0.2, y: 0, w: 0.2, h: 1, maxDim: 880 },
+        { key: 'tools',    x: 0.4, y: 0, w: 0.2, h: 1, maxDim: 880 },
+        { key: 'builders', x: 0.6, y: 0, w: 0.2, h: 1, maxDim: 880 },
+        { key: 'shamans',  x: 0.8, y: 0, w: 0.2, h: 1, maxDim: 880 }
     ]
 }
 
@@ -4007,7 +4007,7 @@ function getGuideCropRect(srcW, srcH, containerEl, guideEl) {
     return { sx, sy, sw: Math.max(1, sw), sh: Math.max(1, sh) }
 }
 
-function cropSourceToDataUrl(source, sx, sy, sw, sh, maxDim, quality = 0.86) {
+function cropSourceToDataUrl(source, sx, sy, sw, sh, maxDim, quality = 0.8, preferWebp = false) {
     const scale = Math.min(1, maxDim / Math.max(sw, sh))
     const outW = Math.max(1, Math.round(sw * scale))
     const outH = Math.max(1, Math.round(sh * scale))
@@ -4016,6 +4016,10 @@ function cropSourceToDataUrl(source, sx, sy, sw, sh, maxDim, quality = 0.86) {
     canvas.height = outH
     const ctx = canvas.getContext('2d')
     ctx.drawImage(source, sx, sy, sw, sh, 0, 0, outW, outH)
+    if (preferWebp) {
+        const webp = canvas.toDataURL('image/webp', quality)
+        if (webp.startsWith('data:image/webp')) return webp
+    }
     return canvas.toDataURL('image/jpeg', quality)
 }
 
@@ -4030,10 +4034,11 @@ function buildCroppedPackage(source, cropRect, mode) {
             z.w * cropRect.sw,
             z.h * cropRect.sh,
             z.maxDim,
-            0.88
+            0.8,
+            true
         )
     }
-    const previewUrl = cropSourceToDataUrl(source, cropRect.sx, cropRect.sy, cropRect.sw, cropRect.sh, 1280, 0.86)
+    const previewUrl = cropSourceToDataUrl(source, cropRect.sx, cropRect.sy, cropRect.sw, cropRect.sh, 1080, 0.82, false)
     return { zones, previewUrl }
 }
 

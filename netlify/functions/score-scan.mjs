@@ -361,11 +361,12 @@ export default async (req) => {
         const timer = setTimeout(() => controller.abort(), 28000)
         const generationConfig = {
             temperature: 0.0,
+            maxOutputTokens: 1400,
             responseMimeType: 'application/json',
             responseSchema
         }
         if (withThinkingConfig) {
-            generationConfig.thinkingConfig = { thinkingLevel: 'medium' }
+            generationConfig.thinkingConfig = { thinkingLevel: 'low' }
         }
         try {
             return await fetch(endpoint, {
