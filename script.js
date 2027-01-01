@@ -3497,14 +3497,14 @@ const SCAN_RING_CIRCUMFERENCE = 238.76
 const SCAN_AUTO_HOLD_MS = 750
 const SCAN_ZONES = {
     round1: [
-        { key: 'resources', x: 0,   y: 0,    w: 1,   h: 0.24, maxDim: 860 },
-        { key: 'tools',     x: 0,   y: 0.24, w: 0.5, h: 0.26, maxDim: 680 },
-        { key: 'workers',   x: 0.5, y: 0.24, w: 0.5, h: 0.26, maxDim: 680 },
-        { key: 'huts',      x: 0,   y: 0.5,  w: 1,   h: 0.5,  maxDim: 960 }
+        { key: 'resources', x: 0,   y: 0,    w: 1,   h: 0.24, maxDim: 1152 },
+        { key: 'tools',     x: 0,   y: 0.24, w: 0.5, h: 0.26, maxDim: 960 },
+        { key: 'workers',   x: 0.5, y: 0.24, w: 0.5, h: 0.26, maxDim: 960 },
+        { key: 'huts',      x: 0,   y: 0.5,  w: 1,   h: 0.5,  maxDim: 1280 }
     ],
     round2: [
-        { key: 'culture',     x: 0, y: 0,     w: 1, h: 1 / 3, maxDim: 960 },
-        { key: 'multipliers', x: 0, y: 1 / 3, w: 1, h: 2 / 3, maxDim: 960 }
+        { key: 'culture',     x: 0, y: 0,     w: 1, h: 1 / 3, maxDim: 1280 },
+        { key: 'multipliers', x: 0, y: 1 / 3, w: 1, h: 2 / 3, maxDim: 1280 }
     ]
 }
 
@@ -3961,10 +3961,10 @@ function buildCroppedPackage(source, cropRect, mode) {
             z.w * cropRect.sw,
             z.h * cropRect.sh,
             z.maxDim,
-            0.78
+            0.88
         )
     }
-    const previewUrl = cropSourceToDataUrl(source, cropRect.sx, cropRect.sy, cropRect.sw, cropRect.sh, 960, 0.8)
+    const previewUrl = cropSourceToDataUrl(source, cropRect.sx, cropRect.sy, cropRect.sw, cropRect.sh, 1280, 0.86)
     return { zones, previewUrl }
 }
 
@@ -3980,6 +3980,7 @@ function createInitialScanDraft(mode, playerIdx) {
             workers: s.workerCount,
             huts: s.hutCount,
             farmLevel: s.farmLevel,
+            points: { resources: [], tools: [], workers: [], huts: [] },
             uncertain: {}
         }
     }
@@ -3992,6 +3993,7 @@ function createInitialScanDraft(mode, playerIdx) {
         tools: s.tools,
         builders: s.builders,
         shamans: s.shamans,
+        points: { culture: [], multipliers: [] },
         uncertain: {}
     }
 }
@@ -4051,6 +4053,16 @@ function renderOverlayBadge(field, label, value, max, opts = {}) {
     `
 }
 
+function renderOverlayDots(items, variant = '') {
+    if (!Array.isArray(items) || items.length === 0) return ''
+    return items.map((pt, i) => {
+        const left = Math.max(2, Math.min(98, (Number(pt?.x) || 0) / 10)).toFixed(1)
+        const top = Math.max(2, Math.min(98, (Number(pt?.y) || 0) / 10)).toFixed(1)
+        const label = pt?.label != null ? pt.label : String(i + 1)
+        return `<span class="scan-ov-dot${variant ? ` is-${variant}` : ''}" style="left:${left}%;top:${top}%;" aria-hidden="true">${label}</span>`
+    }).join('')
+}
+
 function renderScanReviewOverlays(notes) {
     if (!scanReviewOverlays || !scanDraft) return
     const isBusy = scanReviewLoading && !scanReviewLoading.hidden
@@ -4060,19 +4072,21 @@ function renderScanReviewOverlays(notes) {
         return
     }
     scanReviewOverlays.hidden = false
+    const pts = scanDraft.points || {}
 
     if (scanDraft.mode === 'round1') {
         const metaMap = {
-            resources: { field: 'resources', label: 'ทรัพยากร',  max: 99, sub: '1 VP/ชิ้น' },
-            tools:     { field: 'toolTotal', label: 'เครื่องมือ', max: 12, sub: scanDraft.toolsList.length ? `[${scanDraft.toolsList.join(',')}]` : 'รวม 3 อัน' },
-            workers:   { field: 'workers',   label: 'คนงาน',    max: 10 },
-            huts:      { field: 'huts',      label: 'บ้าน/อาคาร', max: 28 }
+            resources: { field: 'resources', label: 'ทรัพยากร',   max: 99, sub: '1 VP/ชิ้น', dots: pts.resources || [] },
+            tools:     { field: 'toolTotal', label: 'เครื่องมือ', max: 12, sub: scanDraft.toolsList.length ? `[${scanDraft.toolsList.join(',')}]` : 'รวม 3 อัน', dots: (pts.tools || []).map(t => ({ ...t, label: `+${t.value}` })) },
+            workers:   { field: 'workers',   label: 'คนงาน',     max: 10, dots: pts.workers || [] },
+            huts:      { field: 'huts',      label: 'บ้าน/อาคาร', max: 28, dots: pts.huts || [] }
         }
         scanReviewOverlays.innerHTML = SCAN_ZONES.round1.map(z => {
             const m = metaMap[z.key]
             const note = notes[m.field] || ''
             const style = `left:${(z.x * 100).toFixed(2)}%;top:${(z.y * 100).toFixed(2)}%;width:${(z.w * 100).toFixed(2)}%;height:${(z.h * 100).toFixed(2)}%;`
-            return `<div class="scan-ov-zone${note ? ' is-uncertain' : ''}" style="${style}">
+            return `<div class="scan-ov-zone is-pinned${note ? ' is-uncertain' : ''}" style="${style}">
+                ${renderOverlayDots(m.dots, z.key)}
                 ${renderOverlayBadge(m.field, m.label, scanDraft[m.field], m.max, { sub: m.sub, note })}
             </div>`
         }).join('')
@@ -4086,8 +4100,11 @@ function renderScanReviewOverlays(notes) {
             { field: 'builders', label: 'ก่อสร้าง',    max: 12 },
             { field: 'shamans',  label: 'หมอผี',      max: 12 }
         ]
+        const multShort = { farmers: 'นา', tools: 'มือ', builders: 'บ้าน', shamans: 'ผี' }
+        const multDots = (pts.multipliers || []).map(m => ({ ...m, label: `${multShort[m.type] || ''}×${m.count}` }))
         scanReviewOverlays.innerHTML = `
-            <div class="scan-ov-zone is-green${notes.culture ? ' is-uncertain' : ''}" style="left:0;top:0;width:100%;height:33.33%;">
+            <div class="scan-ov-zone is-green is-pinned${notes.culture ? ' is-uncertain' : ''}" style="left:0;top:0;width:100%;height:33.33%;">
+                ${renderOverlayDots(pts.culture || [], 'culture')}
                 <div class="scan-ov-row">
                     ${renderOverlayBadge('culture1', 'ชุด 1', scanDraft.culture1, 8, { sub: `${scanDraft.culture1}²=${scanDraft.culture1 * scanDraft.culture1}` })}
                     ${renderOverlayBadge('culture2', 'ชุด 2', scanDraft.culture2, 8, { sub: `${scanDraft.culture2}²=${scanDraft.culture2 * scanDraft.culture2}` })}
@@ -4095,7 +4112,8 @@ function renderScanReviewOverlays(notes) {
                 ${chipsHTML}
                 ${notes.culture ? `<span class="scan-ov-warn">⚠ ${notes.culture}</span>` : ''}
             </div>
-            <div class="scan-ov-zone is-sand" style="left:0;top:33.33%;width:100%;height:66.67%;">
+            <div class="scan-ov-zone is-sand is-pinned" style="left:0;top:33.33%;width:100%;height:66.67%;">
+                ${renderOverlayDots(multDots, 'mult')}
                 <div class="scan-ov-grid">
                     ${multItems.map(m => renderOverlayBadge(m.field, m.label, scanDraft[m.field], m.max, { note: notes[m.field] })).join('')}
                 </div>
@@ -4164,7 +4182,7 @@ async function analyzeCapturedZones(zones, mode) {
 
     try {
         const controller = new AbortController()
-        const timer = setTimeout(() => controller.abort(), 22000)
+        const timer = setTimeout(() => controller.abort(), 30000)
         let res
         try {
             res = await fetch('/.netlify/functions/score-scan', {
@@ -4207,21 +4225,28 @@ async function analyzeCapturedZones(zones, mode) {
         })
 
         if (mode === 'round1') {
-            const toolsList = Array.isArray(data.tools) ? data.tools : []
+            const resourceItems = Array.isArray(data.resourceItems) ? data.resourceItems : []
+            const toolItems = Array.isArray(data.toolItems) ? data.toolItems : []
+            const workerItems = Array.isArray(data.workerItems) ? data.workerItems : []
+            const hutItems = Array.isArray(data.hutItems) ? data.hutItems : []
+            const toolsList = Array.isArray(data.tools) ? data.tools : toolItems.map(t => Number(t.value) || 0)
             const sumTools = Math.min(12, toolsList.reduce((acc, n) => acc + (Number(n) || 0), 0))
             scanDraft = {
                 ...scanDraft,
-                resources: Number(data.resources) || 0,
+                resources: Number(data.resources) || resourceItems.length,
                 toolsList,
                 toolTotal: sumTools,
-                workers: Number(data.workers) || 0,
-                huts: Number(data.huts) || 0,
+                workers: Number(data.workers) || workerItems.length,
+                huts: Number(data.huts) || hutItems.length,
+                points: { resources: resourceItems, tools: toolItems, workers: workerItems, huts: hutItems },
                 uncertain: uncertainMap
             }
         } else {
             const sets = computeCultureSets(data.culture)
+            const cultureItems = Array.isArray(data.cultureItems) ? data.cultureItems : []
+            const multItems = Array.isArray(data.multipliers) ? data.multipliers : []
             const mCounts = { farmers: 0, tools: 0, builders: 0, shamans: 0 }
-            ;(Array.isArray(data.multipliers) ? data.multipliers : []).forEach(m => {
+            multItems.forEach(m => {
                 if (m && Object.prototype.hasOwnProperty.call(mCounts, m.type)) {
                     mCounts[m.type] += Number(m.count) || 0
                 }
@@ -4235,6 +4260,7 @@ async function analyzeCapturedZones(zones, mode) {
                 tools: Math.min(12, mCounts.tools),
                 builders: Math.min(12, mCounts.builders),
                 shamans: Math.min(12, mCounts.shamans),
+                points: { culture: cultureItems, multipliers: multItems },
                 uncertain: uncertainMap
             }
         }

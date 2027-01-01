@@ -4,11 +4,16 @@ const CULTURE_SYMBOLS = ['art', 'medicine', 'music', 'pottery', 'sundial', 'tran
 const MULTIPLIER_TYPES = ['farmers', 'tools', 'builders', 'shamans']
 
 const ROUND1_ZONE_META = [
-    { key: 'resources', label: 'ZONE 1: RESOURCES (ทรัพยากรรวม: ไม้/ดิน/หิน/ทอง) — Count ALL individual resource pieces combined (brown wood logs, reddish clay bricks, grey stone blocks, yellow gold nuggets). Do NOT count food tokens.' },
-    { key: 'tools', label: 'ZONE 2: TOOLS (เครื่องมือ, สูงสุด 3 อัน) — List the printed number (1, 2, 3, or 4) on EACH visible tool tile separately. Example: [4, 3, 2]. If a tile is face-down or unreadable, note it in uncertain.' },
-    { key: 'workers', label: 'ZONE 3: WORKERS (คนงาน) — Count all wooden meeple/worker figures of this player.' },
-    { key: 'huts', label: 'ZONE 4: HUTS / BUILDINGS (บ้าน/อาคาร) — Count all square cardboard building/hut tiles carefully.' }
+    { key: 'resources', label: 'ZONE 1: RESOURCES (ไม้/ดิน/หิน/ทอง) — Point to EVERY individual resource piece separately: wood (brown log/cylinder), clay (reddish-terracotta brick), stone (grey rock/block), gold (shiny yellow nugget). Do NOT count food tokens or shadows.' },
+    { key: 'tools', label: 'ZONE 2: TOOLS (เครื่องมือ, สูงสุด 3 อัน) — Point to EACH square tool tile and read its printed numeric value (1, 2, 3, or 4). Example: [{value:4,x:200,y:500},{value:3,x:500,y:500}]. If face-down or unreadable, note it in uncertain.' },
+    { key: 'workers', label: 'ZONE 3: WORKERS (คนงาน) — Point to the center of EVERY wooden meeple/worker figure of this player.' },
+    { key: 'huts', label: 'ZONE 4: HUTS / BUILDINGS (บ้าน/อาคาร) — Point to the center of EVERY square cardboard building/hut tile carefully. Do NOT double-count one tile or count table background.' }
 ]
+
+const POINT_FIELDS = {
+    x: { type: 'INTEGER', description: 'Horizontal center coordinate from 0 (left edge of this zone) to 1000 (right edge).' },
+    y: { type: 'INTEGER', description: 'Vertical center coordinate from 0 (top edge of this zone) to 1000 (bottom edge).' }
+}
 
 const ROUND1_SCHEMA = {
     type: 'OBJECT',
@@ -21,14 +26,48 @@ const ROUND1_SCHEMA = {
             type: 'STRING',
             description: 'If isGamePhoto is false, short Thai reason explaining why it is not a Stone Age board game photo. Otherwise empty string.'
         },
-        resources: { type: 'INTEGER', description: 'Total combined count of wood + clay + stone + gold pieces in ZONE 1 (NOT food).' },
-        tools: {
+        resourceItems: {
             type: 'ARRAY',
-            description: 'Printed numeric value (1-4) of each tool tile seen in ZONE 2 (at most 3 standard tool tiles).',
-            items: { type: 'INTEGER' }
+            description: 'One entry per individual resource piece in ZONE 1 (wood, clay, stone, or gold ONLY — exclude food).',
+            items: {
+                type: 'OBJECT',
+                properties: {
+                    kind: { type: 'STRING', enum: ['wood', 'clay', 'stone', 'gold'] },
+                    ...POINT_FIELDS
+                },
+                required: ['kind', 'x', 'y']
+            }
         },
-        workers: { type: 'INTEGER', description: 'Count of meeple workers in ZONE 3.' },
-        huts: { type: 'INTEGER', description: 'Count of building/hut tiles in ZONE 4.' },
+        toolItems: {
+            type: 'ARRAY',
+            description: 'One entry per tool tile seen in ZONE 2 (at most 3 standard tool tiles).',
+            items: {
+                type: 'OBJECT',
+                properties: {
+                    value: { type: 'INTEGER', description: 'Printed numeric value (1-4) on this tool tile.' },
+                    ...POINT_FIELDS
+                },
+                required: ['value', 'x', 'y']
+            }
+        },
+        workerItems: {
+            type: 'ARRAY',
+            description: 'One entry per wooden meeple/worker figure in ZONE 3.',
+            items: {
+                type: 'OBJECT',
+                properties: { ...POINT_FIELDS },
+                required: ['x', 'y']
+            }
+        },
+        hutItems: {
+            type: 'ARRAY',
+            description: 'One entry per square building/hut tile in ZONE 4.',
+            items: {
+                type: 'OBJECT',
+                properties: { ...POINT_FIELDS },
+                required: ['x', 'y']
+            }
+        },
         uncertain: {
             type: 'ARRAY',
             description: 'Any unclear, obscured, stacked, or suspicious items (write reason in short Thai).',
@@ -42,7 +81,7 @@ const ROUND1_SCHEMA = {
             }
         }
     },
-    required: ['isGamePhoto', 'rejectReason', 'resources', 'tools', 'workers', 'huts', 'uncertain']
+    required: ['isGamePhoto', 'rejectReason', 'resourceItems', 'toolItems', 'workerItems', 'hutItems', 'uncertain']
 }
 
 const ROUND2_SCHEMA = {
@@ -58,19 +97,27 @@ const ROUND2_SCHEMA = {
         },
         culture: {
             type: 'ARRAY',
-            description: 'Every green culture symbol visible in ZONE 1 (bottom half of green cards). List duplicates separately.',
-            items: { type: 'STRING', enum: CULTURE_SYMBOLS }
+            description: 'One entry per green culture symbol visible in ZONE 1 (bottom half of green cards). List duplicates separately.',
+            items: {
+                type: 'OBJECT',
+                properties: {
+                    symbol: { type: 'STRING', enum: CULTURE_SYMBOLS },
+                    ...POINT_FIELDS
+                },
+                required: ['symbol', 'x', 'y']
+            }
         },
         multipliers: {
             type: 'ARRAY',
-            description: 'List every sand-colored multiplier card visible in ZONE 2 (bottom half of sand cards), with its exact figure count (1, 2, or 3).',
+            description: 'One entry per sand-colored multiplier card visible in ZONE 2 (bottom half of sand cards), with its exact figure count (1, 2, or 3).',
             items: {
                 type: 'OBJECT',
                 properties: {
                     type: { type: 'STRING', enum: MULTIPLIER_TYPES },
-                    count: { type: 'INTEGER', description: 'Number of icons/figures printed on the bottom half of this card (1, 2, or 3).' }
+                    count: { type: 'INTEGER', description: 'Number of icons/figures printed on the bottom half of this card (1, 2, or 3).' },
+                    ...POINT_FIELDS
                 },
-                required: ['type', 'count']
+                required: ['type', 'count', 'x', 'y']
             }
         },
         uncertain: {
@@ -118,13 +165,13 @@ function buildRound1Parts(zones) {
     const parts = [
         {
             text: [
-                'You are counting Stone Age board game pieces at the end of a game.',
-                'FIRST decide isGamePhoto: if these images do NOT clearly show real Stone Age board game pieces (wood/clay/stone/gold tokens, tool tiles, wooden meeples, or hut tiles), immediately set isGamePhoto=false, give a short Thai rejectReason, return 0/[] for all counts, and stop.',
+                'You are accurately pointing to and counting Stone Age board game pieces at the end of a game.',
+                'FIRST decide isGamePhoto: if these images do NOT clearly show real Stone Age board game pieces (wood/clay/stone/gold tokens, tool tiles, wooden meeples, or hut tiles), immediately set isGamePhoto=false, give a short Thai rejectReason, return [] for all item arrays, and stop.',
                 'Otherwise set isGamePhoto=true and rejectReason="".',
                 'Each image below is a SEPARATE cropped zone with a single strict job.',
-                'Only count objects clearly visible inside that zone. Ignore table grain, hands, shadows, or stray edges.',
-                'If a zone is empty, return 0 (or [] for tools).',
-                'If anything is stacked, blurry, face-down, or uncertain, still give your best count and add a short Thai note in uncertain.'
+                'Scan systematically left-to-right, top-to-bottom and return ONE entry per physical object with its center (x, y) in 0..1000 relative to that cropped zone.',
+                'Do NOT skip items and do NOT emit duplicate points for the same piece. Ignore table grain, shadows, hands, or stray food tokens.',
+                'If a zone is empty, return []. If anything is stacked, blurry, face-down, or uncertain, add a short Thai note in uncertain.'
             ].join(' ')
         }
     ]
@@ -163,8 +210,8 @@ function buildRound2Parts(zones) {
                 '- tools (person holding stone hammer/tools)',
                 '- builders (person with wooden plank/building/hut)',
                 '- shamans (person wearing mask/feathers/staff)',
-                'List EVERY visible green symbol separately (keep duplicates).',
-                'List EVERY visible sand card separately with {type, count} where count is 1, 2, or 3 icons printed on that card.',
+                'List EVERY visible green symbol separately (keep duplicates) with its (x, y) center in 0..1000 relative to ZONE 1.',
+                'List EVERY visible sand card separately with {type, count, x, y} where count is 1, 2, or 3 icons printed on that card and (x, y) is in 0..1000 relative to ZONE 2.',
                 'Ignore upper halves of cards, table surface, and shadows. Put short Thai notes in uncertain if glare/overlap hides any card.'
             ].join(' ')
         }
@@ -184,9 +231,32 @@ function buildRound2Parts(zones) {
     return parts
 }
 
+function normalizePoint(p) {
+    return {
+        x: clampInt(p?.x, 0, 1000),
+        y: clampInt(p?.y, 0, 1000)
+    }
+}
+
 function normalizeRound1(raw) {
-    const toolValues = Array.isArray(raw?.tools)
-        ? raw.tools.map(v => clampInt(v, 0, 4)).filter(v => v > 0).slice(0, 6)
+    const validRes = new Set(['wood', 'clay', 'stone', 'gold'])
+    const resourceItems = Array.isArray(raw?.resourceItems)
+        ? raw.resourceItems
+            .filter(r => r && validRes.has(r.kind))
+            .map(r => ({ kind: r.kind, ...normalizePoint(r) }))
+            .slice(0, 68)
+        : []
+    const toolItems = Array.isArray(raw?.toolItems)
+        ? raw.toolItems
+            .map(t => ({ value: clampInt(t?.value, 0, 4), ...normalizePoint(t) }))
+            .filter(t => t.value > 0)
+            .slice(0, 6)
+        : []
+    const workerItems = Array.isArray(raw?.workerItems)
+        ? raw.workerItems.map(normalizePoint).slice(0, 15)
+        : []
+    const hutItems = Array.isArray(raw?.hutItems)
+        ? raw.hutItems.map(normalizePoint).slice(0, 35)
         : []
     const uncertain = Array.isArray(raw?.uncertain)
         ? raw.uncertain
@@ -194,10 +264,14 @@ function normalizeRound1(raw) {
             .slice(0, 12)
         : []
     return {
-        resources: clampInt(raw?.resources, 0, 99),
-        tools: toolValues,
-        workers: clampInt(raw?.workers, 0, 15),
-        huts: clampInt(raw?.huts, 0, 35),
+        resources: resourceItems.length,
+        resourceItems,
+        tools: toolItems.map(t => t.value),
+        toolItems,
+        workers: workerItems.length,
+        workerItems,
+        huts: hutItems.length,
+        hutItems,
         uncertain
     }
 }
@@ -205,13 +279,16 @@ function normalizeRound1(raw) {
 function normalizeRound2(raw) {
     const validCulture = new Set(CULTURE_SYMBOLS)
     const validMult = new Set(MULTIPLIER_TYPES)
-    const culture = Array.isArray(raw?.culture)
-        ? raw.culture.filter(s => typeof s === 'string' && validCulture.has(s)).slice(0, 24)
+    const cultureItems = Array.isArray(raw?.culture)
+        ? raw.culture
+            .filter(c => c && typeof c.symbol === 'string' && validCulture.has(c.symbol))
+            .map(c => ({ symbol: c.symbol, ...normalizePoint(c) }))
+            .slice(0, 24)
         : []
     const multipliers = Array.isArray(raw?.multipliers)
         ? raw.multipliers
             .filter(m => m && validMult.has(m.type))
-            .map(m => ({ type: m.type, count: clampInt(m.count, 1, 3) }))
+            .map(m => ({ type: m.type, count: clampInt(m.count, 1, 3), ...normalizePoint(m) }))
             .slice(0, 30)
         : []
     const uncertain = Array.isArray(raw?.uncertain)
@@ -219,7 +296,12 @@ function normalizeRound2(raw) {
             .filter(u => u && typeof u.field === 'string' && typeof u.reason === 'string')
             .slice(0, 12)
         : []
-    return { culture, multipliers, uncertain }
+    return {
+        culture: cultureItems.map(c => c.symbol),
+        cultureItems,
+        multipliers,
+        uncertain
+    }
 }
 
 function getEnvVar(name) {
@@ -273,14 +355,14 @@ export default async (req) => {
     const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`
     const callGemini = async (withThinkingConfig) => {
         const controller = new AbortController()
-        const timer = setTimeout(() => controller.abort(), 20000)
+        const timer = setTimeout(() => controller.abort(), 28000)
         const generationConfig = {
             temperature: 0.0,
             responseMimeType: 'application/json',
             responseSchema
         }
         if (withThinkingConfig) {
-            generationConfig.thinkingConfig = { thinkingLevel: 'minimal' }
+            generationConfig.thinkingConfig = { thinkingLevel: 'medium' }
         }
         try {
             return await fetch(endpoint, {
