@@ -84,12 +84,33 @@ const ROUND1_SCHEMA = {
     required: ['isGamePhoto', 'rejectReason', 'resourceItems', 'toolItems', 'workerItems', 'hutItems', 'uncertain']
 }
 
+const CARD_COUNT_ITEM_SCHEMA = (label) => ({
+    type: 'ARRAY',
+    description: `One entry per stacked card strip visible in ${label}, with how many human/figure icons (1, 2, or 3) are printed on that card's bottom strip.`,
+    items: {
+        type: 'OBJECT',
+        properties: {
+            count: { type: 'INTEGER', description: 'Number of icons/figures printed on this single card strip (1, 2, or 3).' },
+            ...POINT_FIELDS
+        },
+        required: ['count', 'x', 'y']
+    }
+})
+
+const ROUND2_ZONE_META = [
+    { key: 'culture',  label: 'COL 1: GREEN CULTURE CARDS (การ์ดเขียว) — Cards may overlap vertically showing only their bottom symbol strip. Identify every visible green symbol from the 8 types.' },
+    { key: 'farmers',  label: 'COL 2: FARMERS (ชาวนา) — Cards are stacked vertically showing only the bottom strip. For EACH visible card strip, count how many farmer figure icons (1, 2, or 3) are printed on that card.' },
+    { key: 'tools',    label: 'COL 3: TOOL MAKERS (คนทำเครื่องมือ) — Cards are stacked vertically showing only the bottom strip. For EACH visible card strip, count how many tool maker figure icons (1, 2, or 3) are printed on that card.' },
+    { key: 'builders', label: 'COL 4: HUT BUILDERS (ช่างก่อสร้าง) — Cards are stacked vertically showing only the bottom strip. For EACH visible card strip, count how many builder figure icons (1, 2, or 3) are printed on that card.' },
+    { key: 'shamans',  label: 'COL 5: SHAMANS (หมอผี) — Cards are stacked vertically showing only the bottom strip. For EACH visible card strip, count how many shaman figure icons (1, 2, or 3) are printed on that card.' }
+]
+
 const ROUND2_SCHEMA = {
     type: 'OBJECT',
     properties: {
         isGamePhoto: {
             type: 'BOOLEAN',
-            description: 'TRUE only if at least one zone clearly shows Stone Age civilization cards (green culture or sand multiplier cards). FALSE for unrelated photos.'
+            description: 'TRUE only if at least one column clearly shows Stone Age civilization cards (green culture or sand multiplier card strips). FALSE for unrelated photos.'
         },
         rejectReason: {
             type: 'STRING',
@@ -97,7 +118,7 @@ const ROUND2_SCHEMA = {
         },
         culture: {
             type: 'ARRAY',
-            description: 'One entry per green culture symbol visible in ZONE 1 (bottom half of green cards). List duplicates separately.',
+            description: 'One entry per green culture symbol strip visible in COL 1. List duplicates separately.',
             items: {
                 type: 'OBJECT',
                 properties: {
@@ -107,22 +128,13 @@ const ROUND2_SCHEMA = {
                 required: ['symbol', 'x', 'y']
             }
         },
-        multipliers: {
-            type: 'ARRAY',
-            description: 'One entry per sand-colored multiplier card visible in ZONE 2 (bottom half of sand cards), with its exact figure count (1, 2, or 3).',
-            items: {
-                type: 'OBJECT',
-                properties: {
-                    type: { type: 'STRING', enum: MULTIPLIER_TYPES },
-                    count: { type: 'INTEGER', description: 'Number of icons/figures printed on the bottom half of this card (1, 2, or 3).' },
-                    ...POINT_FIELDS
-                },
-                required: ['type', 'count', 'x', 'y']
-            }
-        },
+        farmerItems: CARD_COUNT_ITEM_SCHEMA('COL 2 (FARMERS)'),
+        toolCardItems: CARD_COUNT_ITEM_SCHEMA('COL 3 (TOOL MAKERS)'),
+        builderItems: CARD_COUNT_ITEM_SCHEMA('COL 4 (HUT BUILDERS)'),
+        shamanItems: CARD_COUNT_ITEM_SCHEMA('COL 5 (SHAMANS)'),
         uncertain: {
             type: 'ARRAY',
-            description: 'Any obscured, glare-covered, cut-off, or ambiguous cards (write reason in short Thai).',
+            description: 'Any obscured, glare-covered, cut-off, or ambiguous card strips (write reason in short Thai).',
             items: {
                 type: 'OBJECT',
                 properties: {
@@ -133,7 +145,7 @@ const ROUND2_SCHEMA = {
             }
         }
     },
-    required: ['isGamePhoto', 'rejectReason', 'culture', 'multipliers', 'uncertain']
+    required: ['isGamePhoto', 'rejectReason', 'culture', 'farmerItems', 'toolCardItems', 'builderItems', 'shamanItems', 'uncertain']
 }
 
 function jsonResponse(status, body) {
@@ -188,45 +200,27 @@ function buildRound1Parts(zones) {
 }
 
 function buildRound2Parts(zones) {
-    const cultureImg = parseDataUrl(zones.culture)
-    const multImg = parseDataUrl(zones.multipliers)
     const parts = [
         {
             text: [
-                'You are reading Stone Age civilization cards at the end of a game. Only look at the BOTTOM HALF of each card.',
-                'FIRST decide isGamePhoto: if these images do NOT clearly show Stone Age civilization cards (green culture or sand multiplier cards), immediately set isGamePhoto=false, give a short Thai rejectReason, return [] for culture/multipliers, and stop.',
+                'You are reading Stone Age civilization cards stacked vertically in 5 SEPARATE columns.',
+                'Players overlap cards so ONLY the important bottom strip of each card is visible (either the unique green culture symbol, or the 1-3 figure icons on sand multiplier cards).',
+                'FIRST decide isGamePhoto: if these images do NOT clearly show Stone Age civilization card strips, immediately set isGamePhoto=false, give a short Thai rejectReason, return [] for all arrays, and stop.',
                 'Otherwise set isGamePhoto=true and rejectReason="".',
-                'Green culture card symbols (exactly 8 types in the base game):',
-                '- art (statuette / small carved figure)',
-                '- medicine (shaman bowl / herbs)',
-                '- music (panpipe / flute)',
-                '- pottery (clay pot)',
-                '- sundial (round stone calendar / time)',
-                '- transport (wooden wheel / sled / wagon)',
-                '- weaving (loom / woven cloth)',
-                '- writing (carved stone tablet)',
-                'Sand multiplier card types (bottom half shows 1, 2, or 3 human/tool/hut/shaman icons on sand background):',
-                '- farmers (person with wheat/grain/sickle)',
-                '- tools (person holding stone hammer/tools)',
-                '- builders (person with wooden plank/building/hut)',
-                '- shamans (person wearing mask/feathers/staff)',
-                'List EVERY visible green symbol separately (keep duplicates) with its (x, y) center in 0..1000 relative to ZONE 1.',
-                'List EVERY visible sand card separately with {type, count, x, y} where count is 1, 2, or 3 icons printed on that card and (x, y) is in 0..1000 relative to ZONE 2.',
-                'Ignore upper halves of cards, table surface, and shadows. Put short Thai notes in uncertain if glare/overlap hides any card.'
+                'COL 1 green culture symbols (exactly 8 types in base game): art (statuette), medicine (bowl/herbs), music (panpipe/flute), pottery (clay pot), sundial (round stone calendar), transport (wheel/wagon), weaving (loom/cloth), writing (stone tablet).',
+                'COL 2-5 sand multiplier columns: trust the column assignment! For EACH stacked card strip visible from top to bottom, emit {count, x, y} where count is how many figure icons (1, 2, or 3) appear on THAT card strip, and (x, y) is 0..1000 relative to that column.',
+                'If a column is empty, return []. Ignore shadows and table background. Put short Thai notes in uncertain if glare/overlap hides any card.'
             ].join(' ')
         }
     ]
-    if (cultureImg) {
-        parts.push({ text: 'ZONE 1 (top 1/3): GREEN CULTURE CARDS — List every green culture symbol visible.' })
-        parts.push({ inlineData: { mimeType: cultureImg.mimeType, data: cultureImg.data } })
-    } else {
-        parts.push({ text: 'ZONE 1 (no image provided — return []).' })
-    }
-    if (multImg) {
-        parts.push({ text: 'ZONE 2 (bottom 2/3): SAND MULTIPLIER CARDS — List every sand card with its icon type and count (1, 2, or 3).' })
-        parts.push({ inlineData: { mimeType: multImg.mimeType, data: multImg.data } })
-    } else {
-        parts.push({ text: 'ZONE 2 (no image provided — return []).' })
+    for (const meta of ROUND2_ZONE_META) {
+        const img = parseDataUrl(zones[meta.key])
+        if (!img) {
+            parts.push({ text: `${meta.label} (no image provided — return []).` })
+            continue
+        }
+        parts.push({ text: meta.label })
+        parts.push({ inlineData: { mimeType: img.mimeType, data: img.data } })
     }
     return parts
 }
@@ -276,21 +270,27 @@ function normalizeRound1(raw) {
     }
 }
 
+function normalizeCardColumn(arr) {
+    return Array.isArray(arr)
+        ? arr
+            .filter(m => m && typeof m === 'object')
+            .map(m => ({ count: clampInt(m.count, 1, 3), ...normalizePoint(m) }))
+            .slice(0, 15)
+        : []
+}
+
 function normalizeRound2(raw) {
     const validCulture = new Set(CULTURE_SYMBOLS)
-    const validMult = new Set(MULTIPLIER_TYPES)
     const cultureItems = Array.isArray(raw?.culture)
         ? raw.culture
             .filter(c => c && typeof c.symbol === 'string' && validCulture.has(c.symbol))
             .map(c => ({ symbol: c.symbol, ...normalizePoint(c) }))
             .slice(0, 24)
         : []
-    const multipliers = Array.isArray(raw?.multipliers)
-        ? raw.multipliers
-            .filter(m => m && validMult.has(m.type))
-            .map(m => ({ type: m.type, count: clampInt(m.count, 1, 3), ...normalizePoint(m) }))
-            .slice(0, 30)
-        : []
+    const farmerItems = normalizeCardColumn(raw?.farmerItems)
+    const toolCardItems = normalizeCardColumn(raw?.toolCardItems)
+    const builderItems = normalizeCardColumn(raw?.builderItems)
+    const shamanItems = normalizeCardColumn(raw?.shamanItems)
     const uncertain = Array.isArray(raw?.uncertain)
         ? raw.uncertain
             .filter(u => u && typeof u.field === 'string' && typeof u.reason === 'string')
@@ -299,7 +299,10 @@ function normalizeRound2(raw) {
     return {
         culture: cultureItems.map(c => c.symbol),
         cultureItems,
-        multipliers,
+        farmerItems,
+        toolCardItems,
+        builderItems,
+        shamanItems,
         uncertain
     }
 }

@@ -3503,8 +3503,11 @@ const SCAN_ZONES = {
         { key: 'huts',      x: 0,   y: 0.5,  w: 1,   h: 0.5,  maxDim: 1280 }
     ],
     round2: [
-        { key: 'culture',     x: 0, y: 0,     w: 1, h: 1 / 3, maxDim: 1280 },
-        { key: 'multipliers', x: 0, y: 1 / 3, w: 1, h: 2 / 3, maxDim: 1280 }
+        { key: 'culture',  x: 0,   y: 0, w: 0.2, h: 1, maxDim: 1200 },
+        { key: 'farmers',  x: 0.2, y: 0, w: 0.2, h: 1, maxDim: 1200 },
+        { key: 'tools',    x: 0.4, y: 0, w: 0.2, h: 1, maxDim: 1200 },
+        { key: 'builders', x: 0.6, y: 0, w: 0.2, h: 1, maxDim: 1200 },
+        { key: 'shamans',  x: 0.8, y: 0, w: 0.2, h: 1, maxDim: 1200 }
     ]
 }
 
@@ -3674,7 +3677,7 @@ function setScanMode(mode) {
     if (scanTip) {
         scanTip.innerText = scanMode === 'round1'
             ? 'วางบนโต๊ะโล่งๆ · เอาอาหารออก · หงายเลขเครื่องมือ · ถ่ายจากด้านบนตรงๆ'
-            : 'บน 1/3 การ์ดเขียว · ล่าง 2/3 การ์ดทราย · เห็นครึ่งล่างครบทุกใบ · ระวังแสงสะท้อน'
+            : 'วางซ้อนกันแนวตั้งแยก 5 ช่อง · โชว์แค่ส่วนสัญลักษณ์หรือจำนวนคนด้านล่าง'
     }
     scanHoldProgress = 0
     scanLastTickTime = 0
@@ -4043,7 +4046,7 @@ function createInitialScanDraft(mode, playerIdx) {
         tools: s.tools,
         builders: s.builders,
         shamans: s.shamans,
-        points: { culture: [], multipliers: [] },
+        points: { culture: [], farmers: [], tools: [], builders: [], shamans: [] },
         uncertain: {}
     }
 }
@@ -4144,31 +4147,31 @@ function renderScanReviewOverlays(notes) {
         const chipsHTML = scanDraft.cultureList.length
             ? `<div class="scan-symbol-chips">${scanDraft.cultureList.map(s => `<span class="scan-symbol-chip">${(CULTURE_LABEL_TH[s] || s).split(' ')[0]}</span>`).join('')}</div>`
             : ''
-        const multItems = [
-            { field: 'farmers',  label: 'ชาวนา',      max: 12 },
-            { field: 'tools',    label: 'เครื่องมือ',   max: 12 },
-            { field: 'builders', label: 'ก่อสร้าง',    max: 12 },
-            { field: 'shamans',  label: 'หมอผี',      max: 12 }
+        const cols = [
+            { key: 'farmers',  label: 'ชาวนา',    max: 12 },
+            { key: 'tools',    label: 'เครื่องมือ', max: 12 },
+            { key: 'builders', label: 'ก่อสร้าง',  max: 12 },
+            { key: 'shamans',  label: 'หมอผี',    max: 12 }
         ]
-        const multShort = { farmers: 'นา', tools: 'มือ', builders: 'บ้าน', shamans: 'ผี' }
-        const multDots = (pts.multipliers || []).map(m => ({ ...m, label: `${multShort[m.type] || ''}×${m.count}` }))
-        scanReviewOverlays.innerHTML = `
-            <div class="scan-ov-zone is-green is-pinned${notes.culture ? ' is-uncertain' : ''}" style="left:0;top:0;width:100%;height:33.33%;">
+        scanReviewOverlays.innerHTML = [
+            `<div class="scan-ov-zone is-green is-pinned is-col-ov${notes.culture ? ' is-uncertain' : ''}" style="left:0%;top:0;width:20%;height:100%;">
                 ${renderOverlayDots(pts.culture || [], 'culture')}
-                <div class="scan-ov-row">
-                    ${renderOverlayBadge('culture1', 'ชุด 1', scanDraft.culture1, 8, { sub: `${scanDraft.culture1}²=${scanDraft.culture1 * scanDraft.culture1}` })}
-                    ${renderOverlayBadge('culture2', 'ชุด 2', scanDraft.culture2, 8, { sub: `${scanDraft.culture2}²=${scanDraft.culture2 * scanDraft.culture2}` })}
+                <div class="scan-ov-stack">
+                    ${renderOverlayBadge('culture1', 'ชุด1', scanDraft.culture1, 8, { sub: `${scanDraft.culture1}²` })}
+                    ${renderOverlayBadge('culture2', 'ชุด2', scanDraft.culture2, 8, { sub: `${scanDraft.culture2}²` })}
                 </div>
-                ${chipsHTML}
                 ${notes.culture ? `<span class="scan-ov-warn">⚠ ${notes.culture}</span>` : ''}
-            </div>
-            <div class="scan-ov-zone is-sand is-pinned" style="left:0;top:33.33%;width:100%;height:66.67%;">
-                ${renderOverlayDots(multDots, 'mult')}
-                <div class="scan-ov-grid">
-                    ${multItems.map(m => renderOverlayBadge(m.field, m.label, scanDraft[m.field], m.max, { note: notes[m.field] })).join('')}
-                </div>
-            </div>
-        `
+            </div>`,
+            ...cols.map((c, i) => {
+                const left = (i + 1) * 20
+                const colDots = (pts[c.key] || []).map(item => ({ ...item, label: `+${item.count}` }))
+                const note = notes[c.key] || ''
+                return `<div class="scan-ov-zone is-sand is-pinned is-col-ov${note ? ' is-uncertain' : ''}" style="left:${left}%;top:0;width:20%;height:100%;">
+                    ${renderOverlayDots(colDots, 'mult')}
+                    ${renderOverlayBadge(c.key, c.label, scanDraft[c.key], c.max, { note })}
+                </div>`
+            })
+        ].join('')
     }
 }
 
@@ -4294,23 +4297,27 @@ async function analyzeCapturedZones(zones, mode) {
         } else {
             const sets = computeCultureSets(data.culture)
             const cultureItems = Array.isArray(data.cultureItems) ? data.cultureItems : []
-            const multItems = Array.isArray(data.multipliers) ? data.multipliers : []
-            const mCounts = { farmers: 0, tools: 0, builders: 0, shamans: 0 }
-            multItems.forEach(m => {
-                if (m && Object.prototype.hasOwnProperty.call(mCounts, m.type)) {
-                    mCounts[m.type] += Number(m.count) || 0
-                }
-            })
+            const farmerItems = Array.isArray(data.farmerItems) ? data.farmerItems : []
+            const toolCardItems = Array.isArray(data.toolCardItems) ? data.toolCardItems : []
+            const builderItems = Array.isArray(data.builderItems) ? data.builderItems : []
+            const shamanItems = Array.isArray(data.shamanItems) ? data.shamanItems : []
+            const sumCounts = (arr) => Math.min(12, arr.reduce((acc, m) => acc + (Number(m?.count) || 0), 0))
             scanDraft = {
                 ...scanDraft,
                 cultureList: sets.list,
                 culture1: sets.culture1,
                 culture2: sets.culture2,
-                farmers: Math.min(12, mCounts.farmers),
-                tools: Math.min(12, mCounts.tools),
-                builders: Math.min(12, mCounts.builders),
-                shamans: Math.min(12, mCounts.shamans),
-                points: { culture: cultureItems, multipliers: multItems },
+                farmers: sumCounts(farmerItems),
+                tools: sumCounts(toolCardItems),
+                builders: sumCounts(builderItems),
+                shamans: sumCounts(shamanItems),
+                points: {
+                    culture: cultureItems,
+                    farmers: farmerItems,
+                    tools: toolCardItems,
+                    builders: builderItems,
+                    shamans: shamanItems
+                },
                 uncertain: uncertainMap
             }
         }

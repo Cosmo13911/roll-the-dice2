@@ -823,7 +823,7 @@
             </button>
             <button type="button" class="scan-mode-tab" data-scan-mode="round2" role="tab" aria-selected="false">
                 <strong>รอบ 2</strong>
-                <span>การ์ดเขียว 1/3 · การ์ดทราย 2/3</span>
+                <span>5 คอลัมน์ · เขียว · ชาวนา · มือ · บ้าน · ผี</span>
             </button>
         </div>
 
@@ -860,15 +860,27 @@
                         </div>
                     </div>
 
-                    <!-- Round 2: 1/3 green, 2/3 sand -->
+                    <!-- Round 2: 5 vertical stacked columns -->
                     <div class="scan-grid scan-grid-r2" data-grid="round2" hidden>
-                        <div class="scan-zone is-green" data-zone="culture">
-                            <span class="scan-zone-label">การ์ดพื้นเขียว (1/3)</span>
-                            <span class="scan-zone-sub">วางคละได้ · เห็นสัญลักษณ์ครึ่งล่าง</span>
+                        <div class="scan-zone is-green is-col" data-zone="culture">
+                            <span class="scan-zone-label">เขียว</span>
+                            <span class="scan-zone-sub">สัญลักษณ์</span>
                         </div>
-                        <div class="scan-zone is-sand" data-zone="multipliers">
-                            <span class="scan-zone-label">การ์ดพื้นสีทราย (2/3)</span>
-                            <span class="scan-zone-sub">ชาวนา · เครื่องมือ · ก่อสร้าง · หมอผี (ไม่ปนไทล์บ้าน)</span>
+                        <div class="scan-zone is-sand is-col" data-zone="farmers">
+                            <span class="scan-zone-label">ชาวนา</span>
+                            <span class="scan-zone-sub">นับคน</span>
+                        </div>
+                        <div class="scan-zone is-sand is-col" data-zone="tools">
+                            <span class="scan-zone-label">เครื่องมือ</span>
+                            <span class="scan-zone-sub">นับคน</span>
+                        </div>
+                        <div class="scan-zone is-sand is-col" data-zone="builders">
+                            <span class="scan-zone-label">ก่อสร้าง</span>
+                            <span class="scan-zone-sub">นับคน</span>
+                        </div>
+                        <div class="scan-zone is-sand is-col" data-zone="shamans">
+                            <span class="scan-zone-label">หมอผี</span>
+                            <span class="scan-zone-sub">นับคน</span>
                         </div>
                     </div>
 

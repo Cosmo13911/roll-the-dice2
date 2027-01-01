@@ -5322,10 +5322,24 @@ body.is-game .dice-point-container {
     background: rgba(108, 86, 62, 0.12);
 }
 
-/* Round 2: 1/3 green | 2/3 sand */
+/* Round 2: 5 vertical stacked card columns */
 .scan-grid-r2 {
-    grid-template-columns: 1fr;
-    grid-template-rows: 1fr 2fr;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-rows: 1fr;
+}
+
+.scan-zone.is-col {
+    padding: 0.35rem 0.16rem;
+}
+
+.scan-zone.is-col .scan-zone-label {
+    font-size: 0.68rem;
+    padding: 0.16rem 0.36rem;
+}
+
+.scan-zone.is-col .scan-zone-sub {
+    font-size: 0.56rem;
+    padding: 0.1rem 0.28rem;
 }
 
 .scan-zone {
@@ -5698,6 +5712,45 @@ body.is-game .dice-point-container {
     width: 21px;
     height: 21px;
     font-size: 0.85rem;
+}
+
+.scan-ov-zone.is-col-ov {
+    align-items: center;
+    padding: 0.18rem 0.1rem;
+}
+
+.scan-ov-zone.is-col-ov .scan-ov-badge {
+    padding: 0.14rem 0.18rem;
+    gap: 0.08rem;
+    border-radius: 9px;
+}
+
+.scan-ov-zone.is-col-ov .scan-ov-title {
+    font-size: 0.58rem;
+}
+
+.scan-ov-zone.is-col-ov .scan-ov-ctrl button {
+    width: 19px;
+    height: 19px;
+    font-size: 0.8rem;
+}
+
+.scan-ov-zone.is-col-ov .scan-ov-ctrl span {
+    min-width: 16px;
+    font-size: 0.78rem;
+}
+
+.scan-ov-zone.is-col-ov .scan-ov-sub {
+    font-size: 0.52rem;
+}
+
+.scan-ov-zone.is-col-ov .scan-ov-stack {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.18rem;
+    position: relative;
+    z-index: 2;
 }
 
 .scan-ov-zone.is-uncertain {
