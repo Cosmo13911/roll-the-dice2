@@ -5283,6 +5283,11 @@ body.is-game .dice-point-container {
     transition: border-color 180ms ease, box-shadow 180ms ease;
 }
 
+.scan-guide-box[data-mode="round2"] {
+    width: min(68%, 400px);
+    margin: 0 auto;
+}
+
 .scan-guide-box.is-ready {
     border-style: solid;
     border-color: #5de88b;
@@ -5322,31 +5327,24 @@ body.is-game .dice-point-container {
     background: rgba(108, 86, 62, 0.12);
 }
 
-/* Round 2: 5 horizontal stacked card rows */
+/* Round 2: 5 narrow vertical stacked card columns */
 .scan-grid-r2 {
-    grid-template-columns: 1fr;
-    grid-template-rows: repeat(5, minmax(0, 1fr));
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-rows: 1fr;
 }
 
-.scan-zone.is-row {
-    flex-direction: row;
-    align-items: center;
-    justify-content: flex-start;
-    gap: 0.45rem;
-    padding: 0.3rem 0.55rem;
-    text-align: left;
+.scan-zone.is-col {
+    padding: 0.28rem 0.1rem;
 }
 
-.scan-zone.is-row .scan-zone-label {
-    font-size: 0.74rem;
-    padding: 0.18rem 0.5rem;
-    flex-shrink: 0;
+.scan-zone.is-col .scan-zone-label {
+    font-size: 0.6rem;
+    padding: 0.14rem 0.28rem;
 }
 
-.scan-zone.is-row .scan-zone-sub {
-    margin-top: 0;
-    font-size: 0.62rem;
-    padding: 0.12rem 0.42rem;
+.scan-zone.is-col .scan-zone-sub {
+    font-size: 0.5rem;
+    padding: 0.08rem 0.2rem;
 }
 
 .scan-zone {
@@ -5721,44 +5719,41 @@ body.is-game .dice-point-container {
     font-size: 0.85rem;
 }
 
-.scan-ov-zone.is-row-ov {
-    flex-direction: row;
+.scan-ov-zone.is-col-ov {
     align-items: center;
-    justify-content: flex-start;
-    padding: 0.18rem 0.28rem;
-    gap: 0.25rem;
+    padding: 0.16rem 0.06rem;
 }
 
-.scan-ov-zone.is-row-ov .scan-ov-badge {
-    padding: 0.14rem 0.24rem;
-    gap: 0.08rem;
-    border-radius: 10px;
+.scan-ov-zone.is-col-ov .scan-ov-badge {
+    padding: 0.12rem 0.14rem;
+    gap: 0.06rem;
+    border-radius: 8px;
 }
 
-.scan-ov-zone.is-row-ov .scan-ov-title {
-    font-size: 0.62rem;
-}
-
-.scan-ov-zone.is-row-ov .scan-ov-ctrl button {
-    width: 20px;
-    height: 20px;
-    font-size: 0.82rem;
-}
-
-.scan-ov-zone.is-row-ov .scan-ov-ctrl span {
-    min-width: 18px;
-    font-size: 0.8rem;
-}
-
-.scan-ov-zone.is-row-ov .scan-ov-sub {
+.scan-ov-zone.is-col-ov .scan-ov-title {
     font-size: 0.54rem;
 }
 
-.scan-ov-zone.is-row-ov .scan-ov-pair {
+.scan-ov-zone.is-col-ov .scan-ov-ctrl button {
+    width: 17px;
+    height: 17px;
+    font-size: 0.76rem;
+}
+
+.scan-ov-zone.is-col-ov .scan-ov-ctrl span {
+    min-width: 14px;
+    font-size: 0.74rem;
+}
+
+.scan-ov-zone.is-col-ov .scan-ov-sub {
+    font-size: 0.5rem;
+}
+
+.scan-ov-zone.is-col-ov .scan-ov-stack {
     display: flex;
-    flex-direction: row;
+    flex-direction: column;
     align-items: center;
-    gap: 0.22rem;
+    gap: 0.16rem;
     position: relative;
     z-index: 2;
 }

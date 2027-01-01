@@ -3503,11 +3503,11 @@ const SCAN_ZONES = {
         { key: 'huts',      x: 0,   y: 0.5,  w: 1,   h: 0.5,  maxDim: 1280 }
     ],
     round2: [
-        { key: 'culture',  x: 0, y: 0,   w: 1, h: 0.2, maxDim: 1200 },
-        { key: 'farmers',  x: 0, y: 0.2, w: 1, h: 0.2, maxDim: 1200 },
-        { key: 'tools',    x: 0, y: 0.4, w: 1, h: 0.2, maxDim: 1200 },
-        { key: 'builders', x: 0, y: 0.6, w: 1, h: 0.2, maxDim: 1200 },
-        { key: 'shamans',  x: 0, y: 0.8, w: 1, h: 0.2, maxDim: 1200 }
+        { key: 'culture',  x: 0,   y: 0, w: 0.2, h: 1, maxDim: 1200 },
+        { key: 'farmers',  x: 0.2, y: 0, w: 0.2, h: 1, maxDim: 1200 },
+        { key: 'tools',    x: 0.4, y: 0, w: 0.2, h: 1, maxDim: 1200 },
+        { key: 'builders', x: 0.6, y: 0, w: 0.2, h: 1, maxDim: 1200 },
+        { key: 'shamans',  x: 0.8, y: 0, w: 0.2, h: 1, maxDim: 1200 }
     ]
 }
 
@@ -3677,7 +3677,7 @@ function setScanMode(mode) {
     if (scanTip) {
         scanTip.innerText = scanMode === 'round1'
             ? 'วางบนโต๊ะโล่งๆ · เอาอาหารออก · หงายเลขเครื่องมือ · ถ่ายจากด้านบนตรงๆ'
-            : 'วางซ้อนกันแนวนอนแยก 5 แถว · โชว์แค่ส่วนสัญลักษณ์หรือจำนวนคน'
+            : 'วางซ้อนกันแนวตั้งแยก 5 คอลัมน์ชิดๆ · โชว์แค่ส่วนสัญลักษณ์หรือจำนวนคน'
     }
     scanHoldProgress = 0
     scanLastTickTime = 0
@@ -4147,28 +4147,28 @@ function renderScanReviewOverlays(notes) {
         const chipsHTML = scanDraft.cultureList.length
             ? `<div class="scan-symbol-chips">${scanDraft.cultureList.map(s => `<span class="scan-symbol-chip">${(CULTURE_LABEL_TH[s] || s).split(' ')[0]}</span>`).join('')}</div>`
             : ''
-        const rows = [
+        const cols = [
             { key: 'farmers',  label: 'ชาวนา',    max: 12 },
             { key: 'tools',    label: 'เครื่องมือ', max: 12 },
             { key: 'builders', label: 'ก่อสร้าง',  max: 12 },
             { key: 'shamans',  label: 'หมอผี',    max: 12 }
         ]
         scanReviewOverlays.innerHTML = [
-            `<div class="scan-ov-zone is-green is-pinned is-row-ov${notes.culture ? ' is-uncertain' : ''}" style="left:0;top:0%;width:100%;height:20%;">
+            `<div class="scan-ov-zone is-green is-pinned is-col-ov${notes.culture ? ' is-uncertain' : ''}" style="left:0%;top:0;width:20%;height:100%;">
                 ${renderOverlayDots(pts.culture || [], 'culture')}
-                <div class="scan-ov-pair">
+                <div class="scan-ov-stack">
                     ${renderOverlayBadge('culture1', 'ชุด1', scanDraft.culture1, 8, { sub: `${scanDraft.culture1}²` })}
                     ${renderOverlayBadge('culture2', 'ชุด2', scanDraft.culture2, 8, { sub: `${scanDraft.culture2}²` })}
                 </div>
                 ${notes.culture ? `<span class="scan-ov-warn">⚠ ${notes.culture}</span>` : ''}
             </div>`,
-            ...rows.map((r, i) => {
-                const top = (i + 1) * 20
-                const rowDots = (pts[r.key] || []).map(item => ({ ...item, label: `+${item.count}` }))
-                const note = notes[r.key] || ''
-                return `<div class="scan-ov-zone is-sand is-pinned is-row-ov${note ? ' is-uncertain' : ''}" style="left:0;top:${top}%;width:100%;height:20%;">
-                    ${renderOverlayDots(rowDots, 'mult')}
-                    ${renderOverlayBadge(r.key, r.label, scanDraft[r.key], r.max, { note })}
+            ...cols.map((c, i) => {
+                const left = (i + 1) * 20
+                const colDots = (pts[c.key] || []).map(item => ({ ...item, label: `+${item.count}` }))
+                const note = notes[c.key] || ''
+                return `<div class="scan-ov-zone is-sand is-pinned is-col-ov${note ? ' is-uncertain' : ''}" style="left:${left}%;top:0;width:20%;height:100%;">
+                    ${renderOverlayDots(colDots, 'mult')}
+                    ${renderOverlayBadge(c.key, c.label, scanDraft[c.key], c.max, { note })}
                 </div>`
             })
         ].join('')
