@@ -98,11 +98,11 @@ const CARD_COUNT_ITEM_SCHEMA = (label) => ({
 })
 
 const ROUND2_ZONE_META = [
-    { key: 'culture',  label: 'COL 1: GREEN CULTURE CARDS (การ์ดเขียว) — Cards may overlap vertically showing only their bottom symbol strip. Identify every visible green symbol from the 8 types.' },
-    { key: 'farmers',  label: 'COL 2: FARMERS (ชาวนา) — Cards are stacked vertically showing only the bottom strip. For EACH visible card strip, count how many farmer figure icons (1, 2, or 3) are printed on that card.' },
-    { key: 'tools',    label: 'COL 3: TOOL MAKERS (คนทำเครื่องมือ) — Cards are stacked vertically showing only the bottom strip. For EACH visible card strip, count how many tool maker figure icons (1, 2, or 3) are printed on that card.' },
-    { key: 'builders', label: 'COL 4: HUT BUILDERS (ช่างก่อสร้าง) — Cards are stacked vertically showing only the bottom strip. For EACH visible card strip, count how many builder figure icons (1, 2, or 3) are printed on that card.' },
-    { key: 'shamans',  label: 'COL 5: SHAMANS (หมอผี) — Cards are stacked vertically showing only the bottom strip. For EACH visible card strip, count how many shaman figure icons (1, 2, or 3) are printed on that card.' }
+    { key: 'culture',  label: 'ROW 1: GREEN CULTURE CARDS (การ์ดเขียว) — Cards may overlap horizontally side-by-side showing only their symbol strip. Identify every visible green symbol from the 8 types.' },
+    { key: 'farmers',  label: 'ROW 2: FARMERS (ชาวนา) — Cards overlap horizontally side-by-side. For EACH visible card strip left-to-right, count how many farmer figure icons (1, 2, or 3) are printed on that card.' },
+    { key: 'tools',    label: 'ROW 3: TOOL MAKERS (คนทำเครื่องมือ) — Cards overlap horizontally side-by-side. For EACH visible card strip left-to-right, count how many tool maker figure icons (1, 2, or 3) are printed on that card.' },
+    { key: 'builders', label: 'ROW 4: HUT BUILDERS (ช่างก่อสร้าง) — Cards overlap horizontally side-by-side. For EACH visible card strip left-to-right, count how many builder figure icons (1, 2, or 3) are printed on that card.' },
+    { key: 'shamans',  label: 'ROW 5: SHAMANS (หมอผี) — Cards overlap horizontally side-by-side. For EACH visible card strip left-to-right, count how many shaman figure icons (1, 2, or 3) are printed on that card.' }
 ]
 
 const ROUND2_SCHEMA = {
@@ -203,13 +203,13 @@ function buildRound2Parts(zones) {
     const parts = [
         {
             text: [
-                'You are reading Stone Age civilization cards stacked vertically in 5 SEPARATE columns.',
-                'Players overlap cards so ONLY the important bottom strip of each card is visible (either the unique green culture symbol, or the 1-3 figure icons on sand multiplier cards).',
+                'You are reading Stone Age civilization cards overlapping horizontally side-by-side in 5 SEPARATE rows.',
+                'Players overlap cards so ONLY the important part of each card is visible (either the unique green culture symbol, or the 1-3 figure icons on sand multiplier cards).',
                 'FIRST decide isGamePhoto: if these images do NOT clearly show Stone Age civilization card strips, immediately set isGamePhoto=false, give a short Thai rejectReason, return [] for all arrays, and stop.',
                 'Otherwise set isGamePhoto=true and rejectReason="".',
-                'COL 1 green culture symbols (exactly 8 types in base game): art (statuette), medicine (bowl/herbs), music (panpipe/flute), pottery (clay pot), sundial (round stone calendar), transport (wheel/wagon), weaving (loom/cloth), writing (stone tablet).',
-                'COL 2-5 sand multiplier columns: trust the column assignment! For EACH stacked card strip visible from top to bottom, emit {count, x, y} where count is how many figure icons (1, 2, or 3) appear on THAT card strip, and (x, y) is 0..1000 relative to that column.',
-                'If a column is empty, return []. Ignore shadows and table background. Put short Thai notes in uncertain if glare/overlap hides any card.'
+                'ROW 1 green culture symbols (exactly 8 types in base game): art (statuette), medicine (bowl/herbs), music (panpipe/flute), pottery (clay pot), sundial (round stone calendar), transport (wheel/wagon), weaving (loom/cloth), writing (stone tablet).',
+                'ROW 2-5 sand multiplier rows: trust the row assignment! Scan left-to-right; for EACH visible card strip, emit {count, x, y} where count is how many figure icons (1, 2, or 3) appear on THAT card strip, and (x, y) is 0..1000 relative to that row.',
+                'If a row is empty, return []. Ignore shadows and table background. Put short Thai notes in uncertain if glare/overlap hides any card.'
             ].join(' ')
         }
     ]

@@ -5322,24 +5322,31 @@ body.is-game .dice-point-container {
     background: rgba(108, 86, 62, 0.12);
 }
 
-/* Round 2: 5 vertical stacked card columns */
+/* Round 2: 5 horizontal stacked card rows */
 .scan-grid-r2 {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-    grid-template-rows: 1fr;
+    grid-template-columns: 1fr;
+    grid-template-rows: repeat(5, minmax(0, 1fr));
 }
 
-.scan-zone.is-col {
-    padding: 0.35rem 0.16rem;
+.scan-zone.is-row {
+    flex-direction: row;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 0.45rem;
+    padding: 0.3rem 0.55rem;
+    text-align: left;
 }
 
-.scan-zone.is-col .scan-zone-label {
-    font-size: 0.68rem;
-    padding: 0.16rem 0.36rem;
+.scan-zone.is-row .scan-zone-label {
+    font-size: 0.74rem;
+    padding: 0.18rem 0.5rem;
+    flex-shrink: 0;
 }
 
-.scan-zone.is-col .scan-zone-sub {
-    font-size: 0.56rem;
-    padding: 0.1rem 0.28rem;
+.scan-zone.is-row .scan-zone-sub {
+    margin-top: 0;
+    font-size: 0.62rem;
+    padding: 0.12rem 0.42rem;
 }
 
 .scan-zone {
@@ -5714,41 +5721,44 @@ body.is-game .dice-point-container {
     font-size: 0.85rem;
 }
 
-.scan-ov-zone.is-col-ov {
+.scan-ov-zone.is-row-ov {
+    flex-direction: row;
     align-items: center;
-    padding: 0.18rem 0.1rem;
+    justify-content: flex-start;
+    padding: 0.18rem 0.28rem;
+    gap: 0.25rem;
 }
 
-.scan-ov-zone.is-col-ov .scan-ov-badge {
-    padding: 0.14rem 0.18rem;
+.scan-ov-zone.is-row-ov .scan-ov-badge {
+    padding: 0.14rem 0.24rem;
     gap: 0.08rem;
-    border-radius: 9px;
+    border-radius: 10px;
 }
 
-.scan-ov-zone.is-col-ov .scan-ov-title {
-    font-size: 0.58rem;
+.scan-ov-zone.is-row-ov .scan-ov-title {
+    font-size: 0.62rem;
 }
 
-.scan-ov-zone.is-col-ov .scan-ov-ctrl button {
-    width: 19px;
-    height: 19px;
+.scan-ov-zone.is-row-ov .scan-ov-ctrl button {
+    width: 20px;
+    height: 20px;
+    font-size: 0.82rem;
+}
+
+.scan-ov-zone.is-row-ov .scan-ov-ctrl span {
+    min-width: 18px;
     font-size: 0.8rem;
 }
 
-.scan-ov-zone.is-col-ov .scan-ov-ctrl span {
-    min-width: 16px;
-    font-size: 0.78rem;
+.scan-ov-zone.is-row-ov .scan-ov-sub {
+    font-size: 0.54rem;
 }
 
-.scan-ov-zone.is-col-ov .scan-ov-sub {
-    font-size: 0.52rem;
-}
-
-.scan-ov-zone.is-col-ov .scan-ov-stack {
+.scan-ov-zone.is-row-ov .scan-ov-pair {
     display: flex;
-    flex-direction: column;
+    flex-direction: row;
     align-items: center;
-    gap: 0.18rem;
+    gap: 0.22rem;
     position: relative;
     z-index: 2;
 }
