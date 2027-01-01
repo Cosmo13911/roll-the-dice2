@@ -816,7 +816,7 @@
             </button>
         </div>
 
-        <div class="scan-mode-bar" role="tablist" aria-label="เลือกรอบที่ถ่าย">
+        <div class="scan-mode-bar" id="scan-mode-bar" role="tablist" aria-label="เลือกรอบที่ถ่าย">
             <button type="button" class="scan-mode-tab is-active" data-scan-mode="round1" role="tab" aria-selected="true">
                 <strong>รอบ 1</strong>
                 <span>ทรัพยากร · เครื่องมือ · คน · บ้าน</span>
@@ -825,6 +825,25 @@
                 <strong>รอบ 2</strong>
                 <span>5 คอลัมน์ · เขียว · ชาวนา · มือ · บ้าน · ผี</span>
             </button>
+        </div>
+
+        <!-- Step 0: Farm Level Entry (before camera) -->
+        <div class="scan-farm-step" id="scan-farm-step" hidden>
+            <div class="scan-farm-inner">
+                <header class="scan-farm-head">
+                    <h2>ระดับข้าว (เกษตรกรรม) ของแต่ละผู้เล่น</h2>
+                    <p>ดูหมากเกษตรกรรมบนกระดานหลัก แล้วแตะเลือกตัวเลข 0–10 ของทุกคนก่อนเริ่มสแกน</p>
+                </header>
+                <div class="scan-farm-list" id="scan-farm-list"></div>
+                <div class="scan-farm-actions">
+                    <button type="button" class="end-btn-primary end-btn-lg" id="scan-farm-next-btn">
+                        <span>ไปถ่ายรูปสแกนต่อ</span>
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                            <path d="M5 12h14m0 0-6-6m6 6-6 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+                        </svg>
+                    </button>
+                </div>
+            </div>
         </div>
 
         <!-- Live Camera View -->

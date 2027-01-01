@@ -3526,7 +3526,11 @@ const scanModal = document.querySelector('#scan-modal')
 const scanCloseBtn = document.querySelector('#scan-close-btn')
 const scanPlayersBar = document.querySelector('#scan-players')
 const scanAutoToggle = document.querySelector('#scan-auto-toggle')
+const scanModeBar = document.querySelector('#scan-mode-bar')
 const scanModeTabs = document.querySelectorAll('.scan-mode-tab')
+const scanFarmStep = document.querySelector('#scan-farm-step')
+const scanFarmList = document.querySelector('#scan-farm-list')
+const scanFarmNextBtn = document.querySelector('#scan-farm-next-btn')
 const scanLiveStage = document.querySelector('#scan-live-stage')
 const scanVideo = document.querySelector('#scan-video')
 const scanGuideBox = document.querySelector('#scan-guide-box')
@@ -4209,7 +4213,7 @@ function renderScanReviewFields() {
             const nextPlayer = activePlayers[scanPlayerIdx + 1]
             scanApplyBtn.innerText = nextPlayer
                 ? `บันทึก & สแกน ${nextPlayer.name}`
-                : 'บันทึก & ปิดกล้อง'
+                : 'บันทึก & ดูโพเดียม'
         }
     }
 }
@@ -4426,11 +4430,62 @@ function applyScanDraftToPlayer() {
             renderScanPlayers()
         } else {
             closeScanModal()
-            endViewMode = 'step'
+            endCurrentStep = END_STEPS.length - 1
+            endViewMode = 'podium'
+            window.scrollTo({ top: 0, behavior: getScrollBehavior() })
             renderEndScoringPage()
+            return
         }
     }
     renderEndScoringPage()
+}
+
+function renderScanFarmStep() {
+    if (!scanFarmList) return
+    ensureEndScoresState()
+    scanFarmList.innerHTML = activePlayers.map((p, idx) => {
+        const val = Math.max(0, Math.min(10, endScoresState[idx]?.farmLevel || 0))
+        const accent = COLOR_META[p.color]?.hex || '#e09132'
+        const btns = Array.from({ length: 11 }, (_, n) =>
+            `<button type="button" class="scan-farm-num${n === val ? ' is-selected' : ''}" data-farm-player="${idx}" data-farm-val="${n}">${n}</button>`
+        ).join('')
+        return `
+            <article class="scan-farm-card" data-player="${idx}" data-color="${p.color}" style="--farm-accent:${accent};">
+                <div class="scan-farm-card-head">
+                    <span class="scan-farm-player">
+                        <span class="scan-farm-dot"></span>
+                        <span>${p.name.replace(/</g, '&lt;')}</span>
+                    </span>
+                    <span class="scan-farm-val">ข้าว: ${val}</span>
+                </div>
+                <div class="scan-farm-btns" role="group" aria-label="เลือกระดับข้าวของ ${p.name.replace(/"/g, '&quot;')}">${btns}</div>
+            </article>
+        `
+    }).join('')
+}
+
+function showScanFarmStep() {
+    stopScanCamera()
+    if (scanFarmStep) scanFarmStep.hidden = false
+    if (scanModeBar) scanModeBar.hidden = true
+    if (scanLiveStage) scanLiveStage.hidden = true
+    if (scanControls) scanControls.hidden = true
+    if (scanReview) scanReview.hidden = true
+    if (scanAutoToggle) scanAutoToggle.hidden = true
+    if (scanPlayersBar) scanPlayersBar.innerHTML = ''
+    renderScanFarmStep()
+}
+
+function startCameraFromFarmStep() {
+    if (scanFarmStep) scanFarmStep.hidden = true
+    if (scanModeBar) scanModeBar.hidden = false
+    if (scanLiveStage) scanLiveStage.hidden = false
+    if (scanControls) scanControls.hidden = false
+    if (scanAutoToggle) scanAutoToggle.hidden = false
+    scanPlayerIdx = 0
+    renderScanPlayers()
+    setScanMode('round1')
+    startScanCamera()
 }
 
 function openScanModal() {
@@ -4438,12 +4493,11 @@ function openScanModal() {
     ensureEndScoresState()
     if (activePlayers.length === 0) return
     scanPlayerIdx = 0
+    scanDoneMap = {}
     isScanModalOpen = true
     scanModal.hidden = false
     document.body.style.overflow = 'hidden'
-    renderScanPlayers()
-    setScanMode('round1')
-    startScanCamera()
+    showScanFarmStep()
 }
 
 function closeScanModal() {
@@ -4454,6 +4508,9 @@ function closeScanModal() {
     stopScanCamera()
     isScanModalOpen = false
     scanModal.hidden = true
+    if (scanFarmStep) scanFarmStep.hidden = true
+    if (scanModeBar) scanModeBar.hidden = false
+    if (scanAutoToggle) scanAutoToggle.hidden = false
     document.body.style.overflow = ''
     scanCapturing = false
     scanDraft = null
@@ -4462,6 +4519,25 @@ function closeScanModal() {
 
 if (endCameraBtn) endCameraBtn.addEventListener('click', openScanModal)
 if (scanCloseBtn) scanCloseBtn.addEventListener('click', closeScanModal)
+if (scanFarmNextBtn) scanFarmNextBtn.addEventListener('click', startCameraFromFarmStep)
+if (scanFarmList) {
+    scanFarmList.addEventListener('click', (e) => {
+        const btn = e.target.closest('.scan-farm-num')
+        if (!btn) return
+        const playerIdx = Number(btn.dataset.farmPlayer)
+        const val = Math.max(0, Math.min(10, Number(btn.dataset.farmVal) || 0))
+        ensureEndScoresState()
+        endScoresState[playerIdx].farmLevel = val
+        const card = scanFarmList.querySelector(`.scan-farm-card[data-player="${playerIdx}"]`)
+        if (card) {
+            const valEl = card.querySelector('.scan-farm-val')
+            if (valEl) valEl.innerText = `ข้าว: ${val}`
+            card.querySelectorAll('.scan-farm-num').forEach(b => {
+                b.classList.toggle('is-selected', Number(b.dataset.farmVal) === val)
+            })
+        }
+    })
+}
 if (scanShutterBtn) scanShutterBtn.addEventListener('click', () => captureFromVideo(false))
 if (scanRetryCamBtn) scanRetryCamBtn.addEventListener('click', startScanCamera)
 if (scanPickFallbackBtn) scanPickFallbackBtn.addEventListener('click', () => scanFileInput?.click())
