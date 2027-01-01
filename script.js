@@ -141,12 +141,25 @@ let isModelLoaded = false
         document.querySelectorAll(externalSel).forEach(el => el.classList.add('is-bg-fallback'))
     })
 
-    // Eagerly decode game resource icons so supply cards paint ready on first open
-    document.querySelectorAll('.supply-card img').forEach(el => {
+    // Eagerly decode game resource icons & end-page example cards so they paint ready immediately
+    const eagerUrls = [
+        ...Array.from(document.querySelectorAll('.supply-card img'), el => el.getAttribute('src')),
+        'picture/culture-writing.jpg',
+        'picture/culture-medicine.jpg',
+        'picture/culture-pottery.jpg',
+        'picture/culture-art.jpg',
+        'picture/culture-music.jpg',
+        'picture/card-farmers.jpg',
+        'picture/card-tools.jpg',
+        'picture/card-builders.jpg',
+        'picture/card-shamans.jpg'
+    ].filter(Boolean)
+    window._preloadedAssets = eagerUrls.map(url => {
         const icon = new Image()
         icon.decoding = 'async'
-        icon.src = el.getAttribute('src')
+        icon.src = url
         if (icon.decode) icon.decode().catch(() => {})
+        return icon
     })
 })()
 
