@@ -4,13 +4,10 @@ const CULTURE_SYMBOLS = ['art', 'medicine', 'music', 'pottery', 'sundial', 'tran
 const MULTIPLIER_TYPES = ['farmers', 'tools', 'builders', 'shamans']
 
 const ROUND1_ZONE_META = [
-    { key: 'wood', label: 'ZONE 1: WOOD (ไม้) — Count individual brown wooden resource logs/pieces. Do NOT count food.' },
-    { key: 'clay', label: 'ZONE 2: CLAY (ดิน) — Count individual reddish-terracotta clay bricks/pieces. Do NOT count food.' },
-    { key: 'stone', label: 'ZONE 3: STONE (หิน) — Count individual grey stone blocks/pieces. Do NOT count food.' },
-    { key: 'gold', label: 'ZONE 4: GOLD (ทอง) — Count individual yellow/gold nuggets/pieces. Do NOT count food.' },
-    { key: 'tools', label: 'ZONE 5: TOOLS (เครื่องมือ) — List the printed number (1, 2, 3, or 4) on EACH visible tool tile separately. Example: [4, 3, 2]. If a tile is face-down or unreadable, note it in uncertain.' },
-    { key: 'workers', label: 'ZONE 6: WORKERS (คนงาน) — Count all wooden meeple/worker figures of this player.' },
-    { key: 'huts', label: 'ZONE 7: HUTS / BUILDINGS (บ้าน/อาคาร) — Count all square cardboard building/hut tiles.' }
+    { key: 'resources', label: 'ZONE 1: RESOURCES (ทรัพยากรรวม: ไม้/ดิน/หิน/ทอง) — Count ALL individual resource pieces combined (brown wood logs, reddish clay bricks, grey stone blocks, yellow gold nuggets). Do NOT count food tokens.' },
+    { key: 'tools', label: 'ZONE 2: TOOLS (เครื่องมือ, สูงสุด 3 อัน) — List the printed number (1, 2, 3, or 4) on EACH visible tool tile separately. Example: [4, 3, 2]. If a tile is face-down or unreadable, note it in uncertain.' },
+    { key: 'workers', label: 'ZONE 3: WORKERS (คนงาน) — Count all wooden meeple/worker figures of this player.' },
+    { key: 'huts', label: 'ZONE 4: HUTS / BUILDINGS (บ้าน/อาคาร) — Count all square cardboard building/hut tiles carefully.' }
 ]
 
 const ROUND1_SCHEMA = {
@@ -24,31 +21,28 @@ const ROUND1_SCHEMA = {
             type: 'STRING',
             description: 'If isGamePhoto is false, short Thai reason explaining why it is not a Stone Age board game photo. Otherwise empty string.'
         },
-        wood: { type: 'INTEGER', description: 'Count of wood pieces in ZONE 1.' },
-        clay: { type: 'INTEGER', description: 'Count of clay pieces in ZONE 2.' },
-        stone: { type: 'INTEGER', description: 'Count of stone pieces in ZONE 3.' },
-        gold: { type: 'INTEGER', description: 'Count of gold pieces in ZONE 4.' },
+        resources: { type: 'INTEGER', description: 'Total combined count of wood + clay + stone + gold pieces in ZONE 1 (NOT food).' },
         tools: {
             type: 'ARRAY',
-            description: 'Printed numeric value (1-4) of each tool tile seen in ZONE 5.',
+            description: 'Printed numeric value (1-4) of each tool tile seen in ZONE 2 (at most 3 standard tool tiles).',
             items: { type: 'INTEGER' }
         },
-        workers: { type: 'INTEGER', description: 'Count of meeple workers in ZONE 6.' },
-        huts: { type: 'INTEGER', description: 'Count of building/hut tiles in ZONE 7.' },
+        workers: { type: 'INTEGER', description: 'Count of meeple workers in ZONE 3.' },
+        huts: { type: 'INTEGER', description: 'Count of building/hut tiles in ZONE 4.' },
         uncertain: {
             type: 'ARRAY',
             description: 'Any unclear, obscured, stacked, or suspicious items (write reason in short Thai).',
             items: {
                 type: 'OBJECT',
                 properties: {
-                    field: { type: 'STRING', enum: ['wood', 'clay', 'stone', 'gold', 'tools', 'workers', 'huts'] },
+                    field: { type: 'STRING', enum: ['resources', 'tools', 'workers', 'huts'] },
                     reason: { type: 'STRING' }
                 },
                 required: ['field', 'reason']
             }
         }
     },
-    required: ['isGamePhoto', 'rejectReason', 'wood', 'clay', 'stone', 'gold', 'tools', 'workers', 'huts', 'uncertain']
+    required: ['isGamePhoto', 'rejectReason', 'resources', 'tools', 'workers', 'huts', 'uncertain']
 }
 
 const ROUND2_SCHEMA = {
@@ -192,7 +186,7 @@ function buildRound2Parts(zones) {
 
 function normalizeRound1(raw) {
     const toolValues = Array.isArray(raw?.tools)
-        ? raw.tools.map(v => clampInt(v, 0, 4)).filter(v => v > 0).slice(0, 12)
+        ? raw.tools.map(v => clampInt(v, 0, 4)).filter(v => v > 0).slice(0, 6)
         : []
     const uncertain = Array.isArray(raw?.uncertain)
         ? raw.uncertain
@@ -200,10 +194,7 @@ function normalizeRound1(raw) {
             .slice(0, 12)
         : []
     return {
-        wood: clampInt(raw?.wood, 0, 40),
-        clay: clampInt(raw?.clay, 0, 30),
-        stone: clampInt(raw?.stone, 0, 20),
-        gold: clampInt(raw?.gold, 0, 20),
+        resources: clampInt(raw?.resources, 0, 99),
         tools: toolValues,
         workers: clampInt(raw?.workers, 0, 15),
         huts: clampInt(raw?.huts, 0, 35),

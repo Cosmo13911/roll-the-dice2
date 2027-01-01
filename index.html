@@ -834,31 +834,29 @@
 
             <div class="scan-frame-wrap">
                 <div class="scan-guide-box" id="scan-guide-box" data-mode="round1">
-                    <!-- Round 1: 7 zones -->
+                    <!-- Round 1: 4 zones (resources 24% | tools+workers 26% | huts 50%) -->
                     <div class="scan-grid scan-grid-r1" data-grid="round1">
-                        <div class="scan-zone" data-zone="wood">
-                            <span class="scan-zone-label"><img src="picture/wood.png" alt="">ไม้</span>
-                        </div>
-                        <div class="scan-zone" data-zone="clay">
-                            <span class="scan-zone-label"><img src="picture/clay.png" alt="">ดิน</span>
-                        </div>
-                        <div class="scan-zone" data-zone="stone">
-                            <span class="scan-zone-label"><img src="picture/stone.png" alt="">หิน</span>
-                        </div>
-                        <div class="scan-zone" data-zone="gold">
-                            <span class="scan-zone-label"><img src="picture/gold.png" alt="">ทอง</span>
+                        <div class="scan-zone is-resources" data-zone="resources">
+                            <span class="scan-zone-label">
+                                <img src="picture/wood.png" alt="">
+                                <img src="picture/clay.png" alt="">
+                                <img src="picture/stone.png" alt="">
+                                <img src="picture/gold.png" alt="">
+                                ทรัพยากรรวม
+                            </span>
+                            <span class="scan-zone-sub">ไม้/ดิน/หิน/ทอง รวมกันได้เลย (ไม่เอาอาหาร)</span>
                         </div>
                         <div class="scan-zone is-bottom" data-zone="tools">
                             <span class="scan-zone-label">เครื่องมือ</span>
-                            <span class="scan-zone-sub">หงายเลข</span>
+                            <span class="scan-zone-sub">สูงสุด 3 อัน · หงายเลข</span>
                         </div>
                         <div class="scan-zone is-bottom" data-zone="workers">
                             <span class="scan-zone-label">คนงาน</span>
                             <span class="scan-zone-sub">นับตัว</span>
                         </div>
-                        <div class="scan-zone is-bottom" data-zone="huts">
-                            <span class="scan-zone-label">บ้าน/อาคาร</span>
-                            <span class="scan-zone-sub">นับไทล์</span>
+                        <div class="scan-zone is-huts" data-zone="huts">
+                            <span class="scan-zone-label">บ้าน / อาคาร</span>
+                            <span class="scan-zone-sub">วางเรียงนับจำนวนไทล์</span>
                         </div>
                     </div>
 

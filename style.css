@@ -5301,23 +5301,25 @@ body.is-game .dice-point-container {
     display: none;
 }
 
-/* Round 1: 30% wood/clay | 30% stone/gold | 40% tools/workers/huts */
+/* Round 1: 24% combined resources | 26% tools + workers | 50% huts */
 .scan-grid-r1 {
-    grid-template-columns: repeat(6, minmax(0, 1fr));
-    grid-template-rows: 30% 30% 40%;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: 24% 26% 50%;
 }
 
-.scan-grid-r1 [data-zone="wood"],
-.scan-grid-r1 [data-zone="clay"],
-.scan-grid-r1 [data-zone="stone"],
-.scan-grid-r1 [data-zone="gold"] {
-    grid-column: span 3;
+.scan-grid-r1 [data-zone="resources"] {
+    grid-column: span 2;
+    background: rgba(186, 128, 52, 0.12);
 }
 
 .scan-grid-r1 [data-zone="tools"],
-.scan-grid-r1 [data-zone="workers"],
+.scan-grid-r1 [data-zone="workers"] {
+    grid-column: span 1;
+}
+
 .scan-grid-r1 [data-zone="huts"] {
     grid-column: span 2;
+    background: rgba(108, 86, 62, 0.12);
 }
 
 /* Round 2: 1/3 green | 2/3 sand */

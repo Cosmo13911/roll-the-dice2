@@ -3497,13 +3497,10 @@ const SCAN_RING_CIRCUMFERENCE = 238.76
 const SCAN_AUTO_HOLD_MS = 750
 const SCAN_ZONES = {
     round1: [
-        { key: 'wood',    x: 0,      y: 0,    w: 0.5,    h: 0.3,  maxDim: 640 },
-        { key: 'clay',    x: 0.5,    y: 0,    w: 0.5,    h: 0.3,  maxDim: 640 },
-        { key: 'stone',   x: 0,      y: 0.3,  w: 0.5,    h: 0.3,  maxDim: 640 },
-        { key: 'gold',    x: 0.5,    y: 0.3,  w: 0.5,    h: 0.3,  maxDim: 640 },
-        { key: 'tools',   x: 0,      y: 0.6,  w: 1 / 3,  h: 0.4,  maxDim: 640 },
-        { key: 'workers', x: 1 / 3,  y: 0.6,  w: 1 / 3,  h: 0.4,  maxDim: 640 },
-        { key: 'huts',    x: 2 / 3,  y: 0.6,  w: 1 / 3,  h: 0.4,  maxDim: 640 }
+        { key: 'resources', x: 0,   y: 0,    w: 1,   h: 0.24, maxDim: 860 },
+        { key: 'tools',     x: 0,   y: 0.24, w: 0.5, h: 0.26, maxDim: 680 },
+        { key: 'workers',   x: 0.5, y: 0.24, w: 0.5, h: 0.26, maxDim: 680 },
+        { key: 'huts',      x: 0,   y: 0.5,  w: 1,   h: 0.5,  maxDim: 960 }
     ],
     round2: [
         { key: 'culture',     x: 0, y: 0,     w: 1, h: 1 / 3, maxDim: 960 },
@@ -3977,10 +3974,7 @@ function createInitialScanDraft(mode, playerIdx) {
     if (mode === 'round1') {
         return {
             mode,
-            wood: 0,
-            clay: 0,
-            stone: 0,
-            gold: 0,
+            resources: s.resources,
             toolsList: [],
             toolTotal: s.toolTotal,
             workers: s.workerCount,
@@ -4008,10 +4002,7 @@ function validateScanDraft(draft) {
         if (!notes[field]) notes[field] = msg
     }
     if (draft.mode === 'round1') {
-        if (draft.wood > 28) addNote('wood', 'ปกติทั้งเกมมีไม้ไม่เกิน 28 ชิ้น')
-        if (draft.clay > 18) addNote('clay', 'ปกติทั้งเกมมีดินไม่เกิน 18 ชิ้น')
-        if (draft.stone > 12) addNote('stone', 'ปกติทั้งเกมมีหินไม่เกิน 12 ชิ้น')
-        if (draft.gold > 10) addNote('gold', 'ปกติทั้งเกมมีทองไม่เกิน 10 ชิ้น')
+        if (draft.resources > 68) addNote('resources', 'ทรัพยากรรวมทั้งเกมปกติไม่เกิน 68 ชิ้น')
         if (draft.toolTotal > 12) addNote('toolTotal', 'เครื่องมือปกติรวมไม่เกิน 12')
         if (draft.workers > 0 && (draft.workers < 5 || draft.workers > 10)) {
             addNote('workers', 'คนงานปกติอยู่ช่วง 5–10 ตัว')
@@ -4072,20 +4063,17 @@ function renderScanReviewOverlays(notes) {
 
     if (scanDraft.mode === 'round1') {
         const metaMap = {
-            wood:      { field: 'wood',      label: 'ไม้',      max: 40, icon: 'picture/wood.png' },
-            clay:      { field: 'clay',      label: 'ดิน',      max: 30, icon: 'picture/clay.png' },
-            stone:     { field: 'stone',     label: 'หิน',      max: 20, icon: 'picture/stone.png' },
-            gold:      { field: 'gold',      label: 'ทอง',      max: 20, icon: 'picture/gold.png' },
-            tools:     { field: 'toolTotal', label: 'เครื่องมือ', max: 12, sub: scanDraft.toolsList.length ? `[${scanDraft.toolsList.join(',')}]` : '' },
+            resources: { field: 'resources', label: 'ทรัพยากร',  max: 99, sub: '1 VP/ชิ้น' },
+            tools:     { field: 'toolTotal', label: 'เครื่องมือ', max: 12, sub: scanDraft.toolsList.length ? `[${scanDraft.toolsList.join(',')}]` : 'รวม 3 อัน' },
             workers:   { field: 'workers',   label: 'คนงาน',    max: 10 },
-            huts:      { field: 'huts',      label: 'บ้าน',     max: 28 }
+            huts:      { field: 'huts',      label: 'บ้าน/อาคาร', max: 28 }
         }
         scanReviewOverlays.innerHTML = SCAN_ZONES.round1.map(z => {
             const m = metaMap[z.key]
             const note = notes[m.field] || ''
             const style = `left:${(z.x * 100).toFixed(2)}%;top:${(z.y * 100).toFixed(2)}%;width:${(z.w * 100).toFixed(2)}%;height:${(z.h * 100).toFixed(2)}%;`
             return `<div class="scan-ov-zone${note ? ' is-uncertain' : ''}" style="${style}">
-                ${renderOverlayBadge(m.field, m.label, scanDraft[m.field], m.max, { icon: m.icon, sub: m.sub, note })}
+                ${renderOverlayBadge(m.field, m.label, scanDraft[m.field], m.max, { sub: m.sub, note })}
             </div>`
         }).join('')
     } else {
@@ -4121,12 +4109,11 @@ function renderScanReviewFields() {
     const notes = validateScanDraft(scanDraft)
     renderScanReviewOverlays(notes)
     if (scanDraft.mode === 'round1') {
-        const resTotal = scanDraft.wood + scanDraft.clay + scanDraft.stone + scanDraft.gold
         const warnEntries = Object.entries(notes)
         scanReviewFields.innerHTML = [
             `<div class="scan-field-card is-wide">
-                <span class="scan-field-label">รวมทรัพยากรคงเหลือ = ${resTotal} VP</span>
-                <span class="scan-field-sub">ไม้ ${scanDraft.wood} + ดิน ${scanDraft.clay} + หิน ${scanDraft.stone} + ทอง ${scanDraft.gold} · แตะ +/− บนรูปได้โดยตรง</span>
+                <span class="scan-field-label">ทรัพยากร ${scanDraft.resources} · เครื่องมือ ${scanDraft.toolTotal} · คนงาน ${scanDraft.workers} · บ้าน ${scanDraft.huts}</span>
+                <span class="scan-field-sub">แตะ +/− บนรูปได้โดยตรง</span>
                 ${warnEntries.length ? `<span class="scan-field-note">⚠ ตรวจ ${warnEntries.length} ช่องที่มีกรอบสีส้มบนรูป</span>` : ''}
             </div>`,
             renderMiniStepper('farmLevel', 'ระดับข้าว (เกษตรกรรม)', scanDraft.farmLevel, 10, { sub: 'กรอกเองจากกระดานหลัก', note: notes.farmLevel, wide: true })
@@ -4224,10 +4211,7 @@ async function analyzeCapturedZones(zones, mode) {
             const sumTools = Math.min(12, toolsList.reduce((acc, n) => acc + (Number(n) || 0), 0))
             scanDraft = {
                 ...scanDraft,
-                wood: Number(data.wood) || 0,
-                clay: Number(data.clay) || 0,
-                stone: Number(data.stone) || 0,
-                gold: Number(data.gold) || 0,
+                resources: Number(data.resources) || 0,
                 toolsList,
                 toolTotal: sumTools,
                 workers: Number(data.workers) || 0,
@@ -4334,7 +4318,7 @@ function applyScanDraftToPlayer() {
     const target = endScoresState[scanPlayerIdx]
     if (!target) return
     if (scanDraft.mode === 'round1') {
-        target.resources = Math.min(99, scanDraft.wood + scanDraft.clay + scanDraft.stone + scanDraft.gold)
+        target.resources = Math.min(99, Math.max(0, scanDraft.resources))
         target.toolTotal = Math.min(12, Math.max(0, scanDraft.toolTotal))
         target.workerCount = Math.min(10, Math.max(0, scanDraft.workers))
         target.hutCount = Math.min(28, Math.max(0, scanDraft.huts))
