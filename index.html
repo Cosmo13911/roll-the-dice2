@@ -928,7 +928,10 @@
         <!-- Review / Confirm Panel -->
         <div class="scan-review" id="scan-review" hidden>
             <div class="scan-review-preview">
-                <img id="scan-review-img" alt="ภาพที่ถ่ายสำหรับตรวจทาน">
+                <div class="scan-review-stage" id="scan-review-stage">
+                    <img id="scan-review-img" alt="ภาพที่ถ่ายสำหรับตรวจทาน">
+                    <div class="scan-review-overlays" id="scan-review-overlays" hidden></div>
+                </div>
                 <div class="scan-review-loading" id="scan-review-loading" hidden>
                     <span class="scan-spinner" aria-hidden="true"></span>
                     <span>กำลังส่งให้ Gemini วิเคราะห์...</span>

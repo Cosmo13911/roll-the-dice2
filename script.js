@@ -3547,6 +3547,7 @@ const scanRingFg = document.querySelector('#scan-ring-fg')
 const scanRetryCamBtn = document.querySelector('#scan-retry-cam-btn')
 const scanReview = document.querySelector('#scan-review')
 const scanReviewImg = document.querySelector('#scan-review-img')
+const scanReviewOverlays = document.querySelector('#scan-review-overlays')
 const scanReviewLoading = document.querySelector('#scan-review-loading')
 const scanReviewBanner = document.querySelector('#scan-review-banner')
 const scanReviewFields = document.querySelector('#scan-review-fields')
@@ -3568,6 +3569,7 @@ let scanLastTickTime = 0
 let scanCapturing = false
 let scanLastZones = null
 let scanDraft = null
+let scanNotGame = false
 let scanDoneMap = {} // { `${playerIdx}_round1`: true, ... }
 let scanAnalysisCanvas = null
 let scanAnalysisCtx = null
@@ -4039,45 +4041,107 @@ function renderMiniStepper(field, label, value, max, opts = {}) {
     `
 }
 
+function renderOverlayBadge(field, label, value, max, opts = {}) {
+    const { icon = '', sub = '', note = '' } = opts
+    const titleHTML = icon
+        ? `<img src="${icon}" alt="">${label}`
+        : label
+    return `
+        <div class="scan-ov-badge${note ? ' is-uncertain' : ''}">
+            <span class="scan-ov-title">${titleHTML}</span>
+            <div class="scan-ov-ctrl">
+                <button type="button" data-scan-delta="-1" data-scan-target="${field}" data-scan-max="${max}" aria-label="ลด ${label}">−</button>
+                <span>${value}</span>
+                <button type="button" data-scan-delta="1" data-scan-target="${field}" data-scan-max="${max}" aria-label="เพิ่ม ${label}">+</button>
+            </div>
+            ${sub ? `<span class="scan-ov-sub">${sub}</span>` : ''}
+            ${note ? `<span class="scan-ov-warn">⚠ ${note}</span>` : ''}
+        </div>
+    `
+}
+
+function renderScanReviewOverlays(notes) {
+    if (!scanReviewOverlays || !scanDraft) return
+    const isBusy = scanReviewLoading && !scanReviewLoading.hidden
+    if (isBusy || scanNotGame) {
+        scanReviewOverlays.hidden = true
+        scanReviewOverlays.innerHTML = ''
+        return
+    }
+    scanReviewOverlays.hidden = false
+
+    if (scanDraft.mode === 'round1') {
+        const metaMap = {
+            wood:      { field: 'wood',      label: 'ไม้',      max: 40, icon: 'picture/wood.png' },
+            clay:      { field: 'clay',      label: 'ดิน',      max: 30, icon: 'picture/clay.png' },
+            stone:     { field: 'stone',     label: 'หิน',      max: 20, icon: 'picture/stone.png' },
+            gold:      { field: 'gold',      label: 'ทอง',      max: 20, icon: 'picture/gold.png' },
+            tools:     { field: 'toolTotal', label: 'เครื่องมือ', max: 12, sub: scanDraft.toolsList.length ? `[${scanDraft.toolsList.join(',')}]` : '' },
+            workers:   { field: 'workers',   label: 'คนงาน',    max: 10 },
+            huts:      { field: 'huts',      label: 'บ้าน',     max: 28 }
+        }
+        scanReviewOverlays.innerHTML = SCAN_ZONES.round1.map(z => {
+            const m = metaMap[z.key]
+            const note = notes[m.field] || ''
+            const style = `left:${(z.x * 100).toFixed(2)}%;top:${(z.y * 100).toFixed(2)}%;width:${(z.w * 100).toFixed(2)}%;height:${(z.h * 100).toFixed(2)}%;`
+            return `<div class="scan-ov-zone${note ? ' is-uncertain' : ''}" style="${style}">
+                ${renderOverlayBadge(m.field, m.label, scanDraft[m.field], m.max, { icon: m.icon, sub: m.sub, note })}
+            </div>`
+        }).join('')
+    } else {
+        const chipsHTML = scanDraft.cultureList.length
+            ? `<div class="scan-symbol-chips">${scanDraft.cultureList.map(s => `<span class="scan-symbol-chip">${(CULTURE_LABEL_TH[s] || s).split(' ')[0]}</span>`).join('')}</div>`
+            : ''
+        const multItems = [
+            { field: 'farmers',  label: 'ชาวนา',      max: 12 },
+            { field: 'tools',    label: 'เครื่องมือ',   max: 12 },
+            { field: 'builders', label: 'ก่อสร้าง',    max: 12 },
+            { field: 'shamans',  label: 'หมอผี',      max: 12 }
+        ]
+        scanReviewOverlays.innerHTML = `
+            <div class="scan-ov-zone is-green${notes.culture ? ' is-uncertain' : ''}" style="left:0;top:0;width:100%;height:33.33%;">
+                <div class="scan-ov-row">
+                    ${renderOverlayBadge('culture1', 'ชุด 1', scanDraft.culture1, 8, { sub: `${scanDraft.culture1}²=${scanDraft.culture1 * scanDraft.culture1}` })}
+                    ${renderOverlayBadge('culture2', 'ชุด 2', scanDraft.culture2, 8, { sub: `${scanDraft.culture2}²=${scanDraft.culture2 * scanDraft.culture2}` })}
+                </div>
+                ${chipsHTML}
+                ${notes.culture ? `<span class="scan-ov-warn">⚠ ${notes.culture}</span>` : ''}
+            </div>
+            <div class="scan-ov-zone is-sand" style="left:0;top:33.33%;width:100%;height:66.67%;">
+                <div class="scan-ov-grid">
+                    ${multItems.map(m => renderOverlayBadge(m.field, m.label, scanDraft[m.field], m.max, { note: notes[m.field] })).join('')}
+                </div>
+            </div>
+        `
+    }
+}
+
 function renderScanReviewFields() {
     if (!scanReviewFields || !scanDraft) return
     const notes = validateScanDraft(scanDraft)
+    renderScanReviewOverlays(notes)
     if (scanDraft.mode === 'round1') {
         const resTotal = scanDraft.wood + scanDraft.clay + scanDraft.stone + scanDraft.gold
-        const toolSub = scanDraft.toolsList.length
-            ? `ไทล์ที่อ่านได้: [${scanDraft.toolsList.join(', ')}]`
-            : 'หงายด้านตัวเลข 1–4'
+        const warnEntries = Object.entries(notes)
         scanReviewFields.innerHTML = [
-            renderMiniStepper('wood', 'ไม้ (Wood)', scanDraft.wood, 40, { note: notes.wood }),
-            renderMiniStepper('clay', 'ดิน (Clay)', scanDraft.clay, 30, { note: notes.clay }),
-            renderMiniStepper('stone', 'หิน (Stone)', scanDraft.stone, 20, { note: notes.stone }),
-            renderMiniStepper('gold', 'ทอง (Gold)', scanDraft.gold, 20, { note: notes.gold }),
             `<div class="scan-field-card is-wide">
                 <span class="scan-field-label">รวมทรัพยากรคงเหลือ = ${resTotal} VP</span>
-                <span class="scan-field-sub">ไม้ ${scanDraft.wood} + ดิน ${scanDraft.clay} + หิน ${scanDraft.stone} + ทอง ${scanDraft.gold} (ไม่รวมอาหาร)</span>
+                <span class="scan-field-sub">ไม้ ${scanDraft.wood} + ดิน ${scanDraft.clay} + หิน ${scanDraft.stone} + ทอง ${scanDraft.gold} · แตะ +/− บนรูปได้โดยตรง</span>
+                ${warnEntries.length ? `<span class="scan-field-note">⚠ ตรวจ ${warnEntries.length} ช่องที่มีกรอบสีส้มบนรูป</span>` : ''}
             </div>`,
-            renderMiniStepper('toolTotal', 'ค่าเครื่องมือรวม', scanDraft.toolTotal, 12, { sub: toolSub, note: notes.toolTotal }),
-            renderMiniStepper('workers', 'คนงานทั้งหมด', scanDraft.workers, 10, { sub: 'ปกติ 5–10 ตัว', note: notes.workers }),
-            renderMiniStepper('huts', 'บ้าน/อาคาร', scanDraft.huts, 28, { sub: 'จำนวนไทล์', note: notes.huts }),
-            renderMiniStepper('farmLevel', 'ระดับข้าว (เกษตรกรรม)', scanDraft.farmLevel, 10, { sub: 'กรอกเองจากกระดานหลัก', note: notes.farmLevel })
+            renderMiniStepper('farmLevel', 'ระดับข้าว (เกษตรกรรม)', scanDraft.farmLevel, 10, { sub: 'กรอกเองจากกระดานหลัก', note: notes.farmLevel, wide: true })
         ].join('')
     } else {
+        const greenPts = scanDraft.culture1 * scanDraft.culture1 + scanDraft.culture2 * scanDraft.culture2
         const chipsHTML = scanDraft.cultureList.length
             ? `<div class="scan-symbol-chips">${scanDraft.cultureList.map(s => `<span class="scan-symbol-chip">${CULTURE_LABEL_TH[s] || s}</span>`).join('')}</div>`
-            : '<span class="scan-field-sub">ยังไม่พบการ์ดเขียว (ปรับเลขได้เองด้านล่าง)</span>'
-        const greenPts = scanDraft.culture1 * scanDraft.culture1 + scanDraft.culture2 * scanDraft.culture2
+            : '<span class="scan-field-sub">แตะ +/− บนรูปได้โดยตรง</span>'
         scanReviewFields.innerHTML = [
             `<div class="scan-field-card is-wide${notes.culture ? ' is-uncertain' : ''}">
-                <span class="scan-field-label">สัญลักษณ์การ์ดเขียว (${scanDraft.culture1}² + ${scanDraft.culture2}² = ${greenPts} VP)</span>
+                <span class="scan-field-label">การ์ดเขียว: ${scanDraft.culture1}² + ${scanDraft.culture2}² = ${greenPts} VP</span>
                 ${chipsHTML}
-                ${notes.culture ? `<span class="scan-field-note">⚠ ${notes.culture}</span>` : ''}
-            </div>`,
-            renderMiniStepper('culture1', 'ชุดที่ 1 (ไม่ซ้ำ)', scanDraft.culture1, 8, { sub: `${scanDraft.culture1}² = ${scanDraft.culture1 * scanDraft.culture1} VP` }),
-            renderMiniStepper('culture2', 'ชุดที่ 2 (ซ้ำ)', scanDraft.culture2, 8, { sub: `${scanDraft.culture2}² = ${scanDraft.culture2 * scanDraft.culture2} VP` }),
-            renderMiniStepper('farmers', 'ชาวนา (Farmers)', scanDraft.farmers, 12, { note: notes.farmers }),
-            renderMiniStepper('tools', 'คนทำเครื่องมือ', scanDraft.tools, 12, { note: notes.tools }),
-            renderMiniStepper('builders', 'ช่างก่อสร้าง', scanDraft.builders, 12, { note: notes.builders }),
-            renderMiniStepper('shamans', 'หมอผี (Shamans)', scanDraft.shamans, 12, { note: notes.shamans })
+                <span class="scan-field-sub">ชาวนา ${scanDraft.farmers} · เครื่องมือ ${scanDraft.tools} · ก่อสร้าง ${scanDraft.builders} · หมอผี ${scanDraft.shamans}</span>
+            </div>`
         ].join('')
     }
 
@@ -4105,7 +4169,9 @@ function setScanReviewBanner(text, tone = '') {
 }
 
 async function analyzeCapturedZones(zones, mode) {
+    scanNotGame = false
     if (scanReviewLoading) scanReviewLoading.hidden = false
+    if (scanReviewOverlays) scanReviewOverlays.hidden = true
     if (scanReanalyzeBtn) scanReanalyzeBtn.hidden = true
     setScanReviewBanner('')
 
@@ -4135,6 +4201,7 @@ async function analyzeCapturedZones(zones, mode) {
         }
 
         if (json.notGame) {
+            scanNotGame = true
             setScanReviewBanner(
                 `ปฏิเสธรูปภาพ: ${json.rejectReason || 'ไม่พบอุปกรณ์เกม Stone Age ในภาพนี้'} — กรุณากด "ถ่ายใหม่"`,
                 'error'
@@ -4363,19 +4430,24 @@ if (scanFileInput) {
     })
 }
 
+function handleScanStepperClick(e) {
+    const btn = e.target.closest('button[data-scan-target]')
+    if (!btn || !scanDraft) return
+    const field = btn.dataset.scanTarget
+    const delta = Number(btn.dataset.scanDelta) || 0
+    const max = Number(btn.dataset.scanMax) || 99
+    scanDraft[field] = Math.max(0, Math.min(max, (scanDraft[field] || 0) + delta))
+    if (scanDraft.uncertain && scanDraft.uncertain[field]) {
+        delete scanDraft.uncertain[field]
+    }
+    renderScanReviewFields()
+}
+
 if (scanReviewFields) {
-    scanReviewFields.addEventListener('click', (e) => {
-        const btn = e.target.closest('button[data-scan-target]')
-        if (!btn || !scanDraft) return
-        const field = btn.dataset.scanTarget
-        const delta = Number(btn.dataset.scanDelta) || 0
-        const max = Number(btn.dataset.scanMax) || 99
-        scanDraft[field] = Math.max(0, Math.min(max, (scanDraft[field] || 0) + delta))
-        if (scanDraft.uncertain && scanDraft.uncertain[field]) {
-            delete scanDraft.uncertain[field]
-        }
-        renderScanReviewFields()
-    })
+    scanReviewFields.addEventListener('click', handleScanStepperClick)
+}
+if (scanReviewOverlays) {
+    scanReviewOverlays.addEventListener('click', handleScanStepperClick)
 }
 
 

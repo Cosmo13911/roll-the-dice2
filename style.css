@@ -5576,8 +5576,11 @@ body.is-game .dice-point-container {
 
 .scan-review-preview {
     position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
     width: 100%;
-    max-width: 560px;
+    max-width: 680px;
     margin: 0 auto;
     border-radius: 16px;
     overflow: hidden;
@@ -5585,11 +5588,186 @@ body.is-game .dice-point-container {
     background: #0a0705;
 }
 
+.scan-review-stage {
+    position: relative;
+    display: inline-block;
+    max-width: 100%;
+    line-height: 0;
+}
+
 .scan-review-preview img {
     display: block;
-    width: 100%;
-    max-height: 36vh;
+    max-width: 100%;
+    width: auto;
+    height: auto;
+    max-height: 58vh;
+}
+
+.scan-review-overlays {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    line-height: 1.2;
+}
+
+.scan-review-overlays[hidden] {
+    display: none;
+}
+
+.scan-ov-zone {
+    position: absolute;
+    border: 1.5px dashed rgba(247, 197, 124, 0.65);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 0.25rem;
+    gap: 0.22rem;
+    pointer-events: none;
+}
+
+.scan-ov-zone.is-green {
+    border-color: rgba(132, 232, 152, 0.72);
+    background: rgba(24, 96, 44, 0.14);
+}
+
+.scan-ov-zone.is-sand {
+    border-color: rgba(246, 208, 126, 0.72);
+    background: rgba(168, 120, 36, 0.12);
+}
+
+.scan-ov-zone.is-uncertain {
+    border-style: solid;
+    border-color: #ffb347;
+    background: rgba(255, 160, 48, 0.16);
+}
+
+.scan-ov-badge {
+    pointer-events: auto;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.18rem;
+    padding: 0.24rem 0.34rem;
+    border-radius: 12px;
+    background: rgba(14, 10, 6, 0.84);
+    border: 1px solid rgba(255, 240, 214, 0.42);
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.55);
+    backdrop-filter: blur(6px);
+    max-width: 96%;
+}
+
+.scan-ov-zone.is-uncertain .scan-ov-badge {
+    border-color: #ffb347;
+    box-shadow: 0 0 0 2px rgba(255, 179, 71, 0.45), 0 6px 16px rgba(0, 0, 0, 0.55);
+}
+
+.scan-ov-zone.is-green .scan-ov-badge {
+    background: rgba(12, 34, 18, 0.86);
+    border-color: rgba(132, 232, 152, 0.58);
+}
+
+.scan-ov-zone.is-sand .scan-ov-badge {
+    background: rgba(34, 24, 10, 0.86);
+    border-color: rgba(246, 208, 126, 0.58);
+}
+
+.scan-ov-title {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.2rem;
+    font-size: 0.66rem;
+    font-weight: 700;
+    color: #ffe8c2;
+    white-space: nowrap;
+}
+
+.scan-ov-title img {
+    width: 13px;
+    height: 13px;
     object-fit: contain;
+}
+
+.scan-ov-ctrl {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.1rem;
+    border-radius: 999px;
+    background: rgba(255, 248, 232, 0.1);
+    padding: 0.08rem;
+}
+
+.scan-ov-ctrl button {
+    width: 24px;
+    height: 24px;
+    border: none;
+    border-radius: 50%;
+    background: rgba(255, 244, 224, 0.18);
+    color: #fffaf0;
+    font-size: 0.95rem;
+    font-weight: 800;
+    line-height: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    touch-action: manipulation;
+}
+
+.scan-ov-ctrl button:active {
+    transform: scale(0.9);
+    background: rgba(247, 197, 124, 0.45);
+}
+
+.scan-ov-ctrl span {
+    min-width: 22px;
+    text-align: center;
+    font-size: 0.86rem;
+    font-weight: 800;
+    color: #fffaf0;
+    font-variant-numeric: tabular-nums;
+}
+
+.scan-ov-sub {
+    font-size: 0.58rem;
+    color: #e6d5bd;
+    line-height: 1.2;
+    text-align: center;
+    white-space: nowrap;
+}
+
+.scan-ov-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 0.35rem;
+    max-width: 98%;
+}
+
+.scan-ov-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.35rem;
+    max-width: 96%;
+}
+
+.scan-ov-warn {
+    font-size: 0.58rem;
+    font-weight: 700;
+    color: #ffd082;
+    text-align: center;
+    line-height: 1.15;
+}
+
+.scan-ov-zone .scan-symbol-chips {
+    gap: 0.18rem;
+    pointer-events: none;
+}
+
+.scan-ov-zone .scan-symbol-chip {
+    font-size: 0.58rem;
+    padding: 0.1rem 0.36rem;
 }
 
 .scan-review-loading {
@@ -5771,14 +5949,15 @@ body.is-game .dice-point-container {
     }
 
     .scan-review-preview {
-        flex: 0 0 42%;
+        flex: 0 0 60%;
+        max-width: none;
         margin: 0;
         position: sticky;
         top: 0;
     }
 
     .scan-review-preview img {
-        max-height: 70vh;
+        max-height: 76vh;
     }
 
     .scan-review-body {
